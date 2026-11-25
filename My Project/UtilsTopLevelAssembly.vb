@@ -37,10 +37,24 @@ Public Class UtilsTopLevelAssembly
         If CheckInterruptRequest() Then Return New List(Of String)
 
         '###### Get links contained in each file ######
+        ' [
+        '    {A.par: []}
+        '    {B.par: [A.par]}
+        '    {T.asm: [A.par, B.par]}
+        '    {A.dft: [A.par]}
+        '    ...
+        ' ]
         FileLinksContainer = GetContains(AllFilenames)
         If CheckInterruptRequest() Then Return New List(Of String)
 
         '###### Populate ContainedBy information ######
+        ' [
+        '    {A.par: [B.par, T.asm, A.dft]}
+        '    {B.par: [T.asm, B.dft]}
+        '    {T.asm: [T.dft]}
+        '    {A.dft: []}
+        '    ...
+        ' ]
         FileLinksContainer = GetContainedBy(FileLinksContainer)
         If CheckInterruptRequest() Then Return New List(Of String)
 
@@ -50,6 +64,7 @@ Public Class UtilsTopLevelAssembly
 
         '###### Prep the TLA file list ######
         For Each FileLinks As FileLinks In FileLinksContainer.GetItems
+            ' TODO: Filtering probably does not belong here.  It's done later, in the filtering stage of UtilsFileList.
             Dim Extension As String = IO.Path.GetExtension(FileLinks.Name).ToLower.Replace(".", "*.")
             If ActiveFileExtensionsList.Contains(Extension) Then
                 If FileLinks.Visited Then
@@ -61,6 +76,7 @@ Public Class UtilsTopLevelAssembly
         Next
 
         '###### Check for unprocessed files ######
+        ' TODO: Need to check FMain.MoveMissingToExcluded.  If no, use logger, else add to FoundFiles.
         Dim Total As Integer = FileLinksContainer.UnprocessedFilenames.Count
         If Total > 0 Then
             Dim UnprocessedFileLogger = Me.ErrorLogger.AddLogger("Unable to process these files (or any of their links)")
@@ -76,6 +92,7 @@ Public Class UtilsTopLevelAssembly
                         Exit For
                     End If
                 End If
+                ' TODO: Use UC functions for Filename and Dir.
                 Dim SlashIdx As Integer = FilePath.LastIndexOf("\"c)
                 Dim Dir As String = FilePath.Substring(0, SlashIdx + 1)
                 Dim Filename As String = FilePath.Substring(SlashIdx + 1)
@@ -384,7 +401,7 @@ Public Class UtilsTopLevelAssembly
             DMApp = New RevisionManager.Application
             Dim TLADoc As RevisionManager.Document
 
-            DMApp.Visible = 1
+            DMApp.Visible = 0
             DMApp.DisplayAlerts = 0
             FMain.Activate()
 
@@ -444,11 +461,20 @@ Public Class UtilsTopLevelAssembly
             Me.ErrorLogger.AddMessage($"Unable to read all files linked to '{IO.Path.GetFileName(TopLevelAssembly)}': ({ex.Message})")
         Finally
             Try
-                If DMApp IsNot Nothing Then DMApp.Quit()
+                If DMApp IsNot Nothing Then
+                    DMApp.Quit()
+                End If
+            Catch ex As Exception
+            End Try
+            Try
+                If DMApp IsNot Nothing Then
+                    Runtime.InteropServices.Marshal.FinalReleaseComObject(DMApp)
+                End If
             Catch ex As Exception
             End Try
         End Try
 
+        ' TODO: Account for later filtering in UtilsFileList and FMain.MoveMissingToExcluded.
         For Each Filename In AllLinkedFilenames
             FileExtension = System.IO.Path.GetExtension(Filename).ToLower.Replace(".", "*.")
             tf = ActiveFileExtensionsList.Contains(FileExtension)

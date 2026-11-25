@@ -12,7 +12,7 @@
 Public Class Form_Main
 
     Public Property Version As String = "2026.4"  ' Two fields, both integers: Year.ReleaseNumber.
-    Public Property PreviewVersion As String = "08" ' ######### Empty string for a release
+    Public Property PreviewVersion As String = "09" ' ######### Empty string for a release
 
     Private ReadOnly ValidListExtensions As New List(Of String) From {".txt", ".tsv", ".csv", ".xls", ".xlsx", ".xlsm"}
 
