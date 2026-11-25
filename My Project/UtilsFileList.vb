@@ -299,7 +299,7 @@ Public Class UtilsFileList
             Case = "ASM_Folder"
                     ' Nothing to do here.  Dealt with in 'Case = "asm"'
             Case = "asm"
-                FoundFiles = DoTLA(BareTopLevelAssembly, Source, ActiveExtensions, SubLogger)
+                FoundFiles = DoTLA(BareTopLevelAssembly, Source, SubLogger)
             Case "ActiveFile"
                 FoundFiles = DoActiveFile(Source, SubLogger)
             Case "ActiveFiles"
@@ -729,7 +729,6 @@ Public Class UtilsFileList
     Private Function DoTLA(
         BareTopLevelAssembly As Boolean,
         Source As ListViewItem,
-        ActiveFileExtensionsList As List(Of String),
         SubLogger As Logger
         ) As IReadOnlyCollection(Of String)
 
@@ -761,7 +760,6 @@ Public Class UtilsFileList
 
                 tmpFoundFiles.AddRange(UTLA.GetLinksBottomUp(tmpFolders,
                                                            Source.SubItems.Item(1).Text,
-                                                           ActiveFileExtensionsList,
                                                            FMain.DraftAndModelSameName,
                                                            FMain.TLAReportUnrelatedFiles))
 
@@ -770,7 +768,6 @@ Public Class UtilsFileList
 
                 tmpFoundFiles.AddRange(UTLA.GetLinksTopDown(tmpFolders,
                                                        Source.SubItems.Item(1).Text,
-                                                       ActiveFileExtensionsList,
                                                        Report:=FMain.TLAReportUnrelatedFiles))
             End If
 
@@ -793,7 +790,6 @@ Public Class UtilsFileList
 
             tmpFoundFiles.AddRange(UTLA.GetLinksBottomUp(tmpFolders,
                                                            Source.SubItems.Item(1).Text,
-                                                           ActiveFileExtensionsList,
                                                            FMain.DraftAndModelSameName,
                                                            FMain.TLAReportUnrelatedFiles))
 

@@ -19,7 +19,6 @@ Public Class UtilsTopLevelAssembly
     Public Function GetLinksTopDown(
          TopLevelFolders As List(Of String),
          TopLevelAssembly As String,
-         ActiveFileExtensionsList As List(Of String),
          Report As Boolean
          ) As List(Of String)
 
@@ -64,14 +63,10 @@ Public Class UtilsTopLevelAssembly
 
         '###### Prep the TLA file list ######
         For Each FileLinks As FileLinks In FileLinksContainer.GetItems
-            ' TODO: Filtering probably does not belong here.  It's done later, in the filtering stage of UtilsFileList.
-            Dim Extension As String = IO.Path.GetExtension(FileLinks.Name).ToLower.Replace(".", "*.")
-            If ActiveFileExtensionsList.Contains(Extension) Then
-                If FileLinks.Visited Then
-                    FoundFiles.Add(FileLinks.Name)
-                Else
-                    UnrelatedFiles.Add(FileLinks.Name)
-                End If
+            If FileLinks.Visited Then
+                FoundFiles.Add(FileLinks.Name)
+            Else
+                UnrelatedFiles.Add(FileLinks.Name)
             End If
         Next
 
@@ -116,12 +111,13 @@ Public Class UtilsTopLevelAssembly
         ) As List(Of String)
 
         Dim AllFilenames As New List(Of String)
-        Dim ActiveFileExtensionsList As List(Of String) = "*.asm *.par *.psm *.dft".Split(CChar(" ")).ToList
 
         AllFilenames.Add(TopLevelAssembly)
 
+        Dim ValidExtensions As New List(Of String) From {"*.asm", "*.par", "*.psm", "*.dft"}
+
         For Each TopLevelFolder As String In TopLevelFolders
-            GetFilesAndRecurseSubs(TopLevelFolder, ActiveFileExtensionsList, AllFilenames)
+            GetFilesAndRecurseSubs(TopLevelFolder, ValidExtensions, AllFilenames)
         Next
 
         Return AllFilenames
@@ -368,7 +364,6 @@ Public Class UtilsTopLevelAssembly
     Public Function GetLinksBottomUp(
         TopLevelFolders As List(Of String),
         TopLevelAssembly As String,
-        ActiveFileExtensionsList As List(Of String),
         DraftAndModelSameName As Boolean,
         Report As Boolean
         ) As List(Of String)
@@ -381,9 +376,7 @@ Public Class UtilsTopLevelAssembly
         Dim AllLinkedFilenames As New List(Of String)
         Dim tmpAllLinkedFilenames As New List(Of String)
         Dim FoundFiles As New List(Of String)
-        Dim FileExtension As String
         Dim AllFilenames As New Dictionary(Of String, String)
-        Dim tf As Boolean
         Dim IndexedDrives As New List(Of String)
         Dim IsDriveIndexed As Boolean = False
 
@@ -474,18 +467,15 @@ Public Class UtilsTopLevelAssembly
             End Try
         End Try
 
-        ' TODO: Account for later filtering in UtilsFileList and FMain.MoveMissingToExcluded.
+        ' TODO: Account for FMain.MoveMissingToExcluded.
         For Each Filename In AllLinkedFilenames
-            FileExtension = System.IO.Path.GetExtension(Filename).ToLower.Replace(".", "*.")
-            tf = ActiveFileExtensionsList.Contains(FileExtension)
-            tf = tf And (Not FoundFiles.Contains(Filename, StringComparer.OrdinalIgnoreCase))
-            If tf Then
+            If Not FoundFiles.Contains(Filename, StringComparer.OrdinalIgnoreCase) Then
                 FoundFiles.Add(Filename)
             End If
         Next
 
         If Proceed And Report Then
-            GetUnrelatedFilesBottomUp(TopLevelFolders, FoundFiles, ActiveFileExtensionsList)
+            GetUnrelatedFilesBottomUp(TopLevelFolders, FoundFiles)
 
             If CheckInterruptRequest() Then Return New List(Of String)
         End If
@@ -706,8 +696,7 @@ Public Class UtilsTopLevelAssembly
 
     Private Sub GetUnrelatedFilesBottomUp(
         TopLevelFolders As List(Of String),
-        Foundfiles As List(Of String),
-        ActiveFileExtensionsList As List(Of String))
+        Foundfiles As List(Of String))
 
         Dim UnrelatedFiles As New List(Of String)
 
@@ -715,9 +704,11 @@ Public Class UtilsTopLevelAssembly
             Exit Sub
         End If
 
+        Dim ValidSEExtensions As New List(Of String) From {"*.asm", "*.par", "*.psm", "*.dft"}
+
         For Each TopLevelFolder In TopLevelFolders
             Dim SomeFiles As New List(Of String)
-            GetFilesAndRecurseSubs(TopLevelFolder, ActiveFileExtensionsList, SomeFiles)
+            GetFilesAndRecurseSubs(TopLevelFolder, ValidSEExtensions, SomeFiles)
 
             For Each Filename In SomeFiles
                 If Not Foundfiles.Contains(Filename, StringComparer.OrdinalIgnoreCase) Then
