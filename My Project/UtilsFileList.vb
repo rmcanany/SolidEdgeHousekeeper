@@ -316,14 +316,13 @@ Public Class UtilsFileList
 
             Case Else
                 FoundFiles = Nothing
-                FMain.TextBoxStatus.Text = "No files found"
+                SubLogger.AddMessage($"Unrecognized file source type '{Source.Tag.ToString}'")
         End Select
 
         ' Remove problem files
         If FoundFiles IsNot Nothing Then
             If Not (Source.Tag.ToString = "Folder" OrElse Source.Tag.ToString = "Folders") Then
-                Dim ProblemFilesLogger As Logger = SubLogger.AddLogger("Unable to process all files")
-                FoundFiles = RemoveProblemFiles(FoundFiles, ProblemFilesLogger)
+                FoundFiles = RemoveProblemFiles(FoundFiles, SubLogger)
                 If CheckInterruptRequest() Then
                     FoundFiles = Nothing
                 End If

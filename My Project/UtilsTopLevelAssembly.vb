@@ -17,22 +17,16 @@ Public Class UtilsTopLevelAssembly
 
 
     Public Function GetLinksTopDown(
-         TopLevelFolders As List(Of String),
+         _TopLevelFolders As List(Of String),
          TopLevelAssembly As String,
          Report As Boolean
          ) As List(Of String)
 
-        Dim FoundFiles As New List(Of String)
-
-        TopLevelFolders = RemoveNestedFolders(TopLevelFolders)
-        Me.TopLevelFolders = TopLevelFolders
-
-        Dim AllFilenames As List(Of String)
-        Dim FileLinksContainer As FileLinksContainer
-        Dim UnrelatedFiles As New List(Of String)
+        Me.TopLevelFolders = RemoveNestedFolders(_TopLevelFolders)
 
         '###### Get filenames in top level folders ######
-        AllFilenames = GetAllFilesTopDown(TopLevelFolders, TopLevelAssembly)
+        Dim AllFilenames As List(Of String)
+        AllFilenames = GetAllFilesTopDown(Me.TopLevelFolders, TopLevelAssembly)
         If CheckInterruptRequest() Then Return New List(Of String)
 
         '###### Get links contained in each file ######
@@ -43,8 +37,16 @@ Public Class UtilsTopLevelAssembly
         '    {A.dft: [A.par]}
         '    ...
         ' ]
+        Dim FileLinksContainer As FileLinksContainer
         FileLinksContainer = GetContains(AllFilenames)
+
         If CheckInterruptRequest() Then Return New List(Of String)
+
+        If FileLinksContainer.NotOpened.Contains(TopLevelAssembly) Then
+            Me.ErrorLogger.AddMessage($"Could not read top level assy '{IO.Path.GetFileName(TopLevelAssembly)}'")
+            Me.ErrorLogger.AddMessage("(See 'Select by Top Level Assembly' > 'Some Common Issues' in the Help)")
+            Return New List(Of String)
+        End If
 
         '###### Populate ContainedBy information ######
         ' [
@@ -62,46 +64,98 @@ Public Class UtilsTopLevelAssembly
         If CheckInterruptRequest() Then Return New List(Of String)
 
         '###### Prep the TLA file list ######
+        Dim FoundFiles As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim UnrelatedFiles As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim NotInTLAFolders As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim NotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         For Each FileLinks As FileLinks In FileLinksContainer.GetItems
             If FileLinks.Visited Then
                 FoundFiles.Add(FileLinks.Name)
+                For Each Filename As String In FileLinks.NotFoundLinks
+                    FoundFiles.Add(Filename)
+                Next
+                For Each Filename As String In FileLinks.NotOpenedLinks
+                    NotOpened.Add(Filename)
+                Next
+                For Each Filename As String In FileLinks.NotInTLAFoldersLinks
+                    NotInTLAFolders.Add(Filename)
+                Next
             Else
                 UnrelatedFiles.Add(FileLinks.Name)
             End If
         Next
 
-        '###### Check for unprocessed files ######
-        ' TODO: Need to check FMain.MoveMissingToExcluded.  If no, use logger, else add to FoundFiles.
-        Dim Total As Integer = FileLinksContainer.UnprocessedFilenames.Count
+        '###### Report problem files ######
+        Dim Total As Integer
+        Dim MaxToReport As Integer = 20
+        Dim MaxStragglersToAllow As Integer = 5
+
+        Total = NotInTLAFolders.Count
         If Total > 0 Then
-            Dim UnprocessedFileLogger = Me.ErrorLogger.AddLogger("Unable to process these files (or any of their links)")
-            UnprocessedFileLogger.AddMessage("(See 'Select by Top Level Assembly' > 'Some Common Issues' in the Help)")
-            Dim MaxToReport As Integer = 10
-            Dim MaxStragglersToAllow As Integer = 5
+            Dim NotInTLAFoldersLogger = Me.ErrorLogger.AddLogger("Files outside top level folders")
             Dim Count As Integer = 0
 
-            For Each FilePath As String In FileLinksContainer.UnprocessedFilenames.OrderBy(Function(f) f)
+            For Each Filename As String In NotInTLAFolders.OrderBy(Function(f) f)
+                If Total > MaxToReport + MaxStragglersToAllow Then
+                    If Count = MaxToReport Then
+                        NotInTLAFoldersLogger.AddMessage($"(and {Total - Count} more)")
+                        Exit For
+                    End If
+                End If
+                NotInTLAFoldersLogger.AddMessage(Filename)
+                Count += 1
+            Next
+        End If
+
+        Total = NotOpened.Count
+        If Total > 0 Then
+            Dim UnprocessedFileLogger = Me.ErrorLogger.AddLogger("Unable to read these models (or any of their links)")
+            Dim Count As Integer = 0
+
+            For Each Filename As String In NotOpened.OrderBy(Function(f) f)
                 If Total > MaxToReport + MaxStragglersToAllow Then
                     If Count = MaxToReport Then
                         UnprocessedFileLogger.AddMessage($"(and {Total - Count} more)")
                         Exit For
                     End If
                 End If
-                ' TODO: Use UC functions for Filename and Dir.
-                Dim SlashIdx As Integer = FilePath.LastIndexOf("\"c)
-                Dim Dir As String = FilePath.Substring(0, SlashIdx + 1)
-                Dim Filename As String = FilePath.Substring(SlashIdx + 1)
-                UnprocessedFileLogger.AddMessage($"{Filename} in {Dir}")
+                UnprocessedFileLogger.AddMessage($"{Filename}")
                 Count += 1
+            Next
+            UnprocessedFileLogger.AddMessage("(See 'Select by Top Level Assembly' > 'Some Common Issues' in the Help)")
+        End If
+
+        Dim DraftsNotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each Filename As String In FileLinksContainer.NotOpened
+            Dim Extension As String = IO.Path.GetExtension(Filename)
+            If Extension.ToLower = ".dft" Then DraftsNotOpened.Add(Filename)
+        Next
+
+        Total = DraftsNotOpened.Count
+        If Total > 0 Then
+            Dim UnopenedDraftLogger = Me.ErrorLogger.AddLogger("Unable to read these drafts (can't tell if they belong to the top level assembly)")
+            Dim Count As Integer = 0
+
+            For Each Filename As String In DraftsNotOpened.OrderBy(Function(f) f)
+                If Total > MaxToReport + MaxStragglersToAllow Then
+                    If Count = MaxToReport Then
+                        UnopenedDraftLogger.AddMessage($"(and {Total - Count} more)")
+                        Exit For
+                    End If
+                End If
+                UnopenedDraftLogger.AddMessage($"{Filename}")
+                Count += 1
+
             Next
         End If
 
+
         '###### Report unrelated files if required ######
         If Report Then
-            ReportUnrelatedFiles(UnrelatedFiles)
+            ReportUnrelatedFiles(UnrelatedFiles.ToList)
         End If
 
-        Return FoundFiles
+        Return FoundFiles.ToList
 
     End Function
 
@@ -174,111 +228,155 @@ Public Class UtilsTopLevelAssembly
                 FMain.TextBoxStatus.Text = $"Getting links {IO.Path.GetFileName(Filename)}"
 
                 Dim SSDoc As HCStructuredStorageDoc = Nothing
-                Dim SSLinkDoc As HCStructuredStorageDoc = Nothing
 
                 Try
                     Dim FileLinks As New FileLinks(Filename)
                     Dim LinkNames As List(Of String)
 
                     SSDoc = New HCStructuredStorageDoc(Filename, _OpenReadWrite:=False)
-                    SSDoc.ReadLinks(FMain.LinkManagementOrder)
-                    LinkNames = SSDoc.GetLinkNames
 
                     FileLinks.IsFOPMaster = SSDoc.IsFOPMaster
 
-                    For Each LinkName As String In LinkNames
+                    Dim NeedLinks As Boolean = False
+                    If FMain.TLAIncludePartCopies Then
+                        NeedLinks = True
+                    ElseIf Not (ParentExtension = ".par" OrElse ParentExtension = ".psm") Then
+                        NeedLinks = True
+                    End If
 
+                    If NeedLinks Then
+                        SSDoc.ReadLinks(FMain.LinkManagementOrder)
+                        LinkNames = SSDoc.GetLinkNames
 
-                        ' ###### CHECK BAILOUT CONDITIONS ######
+                        For Each LinkName As String In LinkNames
 
-                        ' Known bad
-                        If FileLinksContainer.UnprocessedFilenames.Contains(LinkName) Then
-                            Continue For
-                        End If
-
-                        ' Already processed
-                        Dim LinkFileLinks As FileLinks = FileLinksContainer.GetItem(LinkName)
-
-                        If LinkFileLinks IsNot Nothing Then
-                            If Not LinkFileLinks.IsFOPMaster Then
-
-                                If FMain.TLAIncludePartCopies Then
-                                    FileLinks.Contains.Add(LinkName)
-
-                                Else
-                                    Dim Extension As String = IO.Path.GetExtension(Filename).ToLower
-                                    If Not ((Extension = ".par") Or (Extension = ".psm")) Then
-                                        FileLinks.Contains.Add(LinkName)
-                                    End If
-                                End If
-
-                            End If
-                            Continue For
-                        End If
-
-                        ' Unreachable path
-                        If LinkName.Length > 260 OrElse Not IsRootReachable(LinkName, RootReachables) Then
-                            FileLinksContainer.UnprocessedFilenames.Add(LinkName)
-                            Continue For
-                        End If
-
-                        ' Outside top level folders
-                        If Not FileInTopLevelFolders(LinkName) Then
-                            FileLinksContainer.UnprocessedFilenames.Add(LinkName)
-                            Continue For
-                        End If
-
-                        ' ###### PROCESS LINK FILE ######
-
-                        SSLinkDoc = Nothing
-
-                        Try
-                            Try
-                                SSLinkDoc = New HCStructuredStorageDoc(LinkName, _OpenReadWrite:=False)
-                            Catch ex As Exception
-                                If SSLinkDoc IsNot Nothing Then SSLinkDoc.Close()
-                                FileLinksContainer.UnprocessedFilenames.Add(LinkName)
-                            End Try
-
-                            If (SSLinkDoc IsNot Nothing) AndAlso (Not SSLinkDoc.IsFOPMaster) Then
-
-                                If FMain.TLAIncludePartCopies Then
-                                    FileLinks.Contains.Add(LinkName)
-
-                                Else
-                                    Dim Extension As String = IO.Path.GetExtension(Filename).ToLower
-                                    If Not ((Extension = ".par") Or (Extension = ".psm")) Then
-                                        FileLinks.Contains.Add(LinkName)
-                                    End If
-                                End If
-
+                            If Not PrecheckLink(FileLinksContainer, FileLinks, LinkName) Then
+                                Continue For
                             End If
 
-                            If SSLinkDoc IsNot Nothing Then SSLinkDoc.Close()
+                            ProcessLink(FileLinksContainer, FileLinks, LinkName)
 
-                        Catch ex As Exception
-                            If SSLinkDoc IsNot Nothing Then SSLinkDoc.Close()
-                            FileLinksContainer.UnprocessedFilenames.Add(LinkName)
-                        End Try
-
-                    Next
+                        Next
+                    End If
 
                     SSDoc.Close()
-
-                    FileLinks.Contains = FileLinks.Contains.Distinct.ToList
 
                     FileLinksContainer.AddItem(FileLinks)
 
                 Catch ex2 As Exception
-                    If SSLinkDoc IsNot Nothing Then SSLinkDoc.Close()
                     If SSDoc IsNot Nothing Then SSDoc.Close()
-                    FileLinksContainer.UnprocessedFilenames.Add(Filename)
+                    FileLinksContainer.NotOpened.Add(Filename)
                 End Try
             Next
         Next
 
         Return FileLinksContainer
     End Function
+
+    Private Function PrecheckLink(
+        FileLinksContainer As FileLinksContainer,
+        FileLinks As FileLinks,
+        LinkName As String
+        ) As Boolean
+
+        Dim OKToProcess As Boolean = True
+
+        Dim NotOpened As Boolean = False
+        Dim NotFound As Boolean = False
+        Dim NotInTLAFolders As Boolean = False
+        Dim AlreadyProcessed As Boolean = False
+
+        ' ## KNOWN BAD ##
+        If OKToProcess AndAlso FileLinksContainer.NotOpened.Contains(LinkName) Then
+            NotOpened = True
+            OKToProcess = False
+        End If
+
+        If OKToProcess AndAlso FileLinksContainer.NotFound.Contains(LinkName) Then
+            NotFound = True
+            OKToProcess = False
+        End If
+
+        ' ## OUTSIDE TOP LEVEL FOLDERS ##
+        If OKToProcess AndAlso Not FileInTopLevelFolders(LinkName) Then
+            NotInTLAFolders = True
+            OKToProcess = False
+        End If
+
+        ' ## ALREADY PROCESSED ##
+        Dim LinkFileLinks As FileLinks = FileLinksContainer.GetItem(LinkName)
+
+        If OKToProcess AndAlso LinkFileLinks IsNot Nothing Then
+            AlreadyProcessed = True
+            OKToProcess = False
+
+            If Not LinkFileLinks.IsFOPMaster Then
+                FileLinks.Contains.Add(LinkName)
+            End If
+        End If
+
+        ' ## UNREACHABLE PATH ##
+        If OKToProcess AndAlso (LinkName.Length > 260 OrElse Not IsRootReachable(LinkName, RootReachables)) Then
+            NotOpened = True
+            OKToProcess = False
+        End If
+
+        ' ## NOT FOUND ##
+        If OKToProcess AndAlso Not IO.File.Exists(LinkName) Then
+            NotFound = True
+            OKToProcess = False
+        End If
+
+        If NotFound Then
+            FileLinksContainer.NotFound.Add(LinkName) ' Should do no harm if already in list.
+            FileLinks.Contains.Add(LinkName)
+            FileLinks.NotFoundLinks.Add(LinkName)
+        ElseIf NotOpened Then
+            FileLinksContainer.NotOpened.Add(LinkName) ' Should do no harm if already in list.
+            FileLinks.Contains.Add(LinkName)
+            FileLinks.NotOpenedLinks.Add(LinkName)
+        ElseIf NotInTLAFolders Then
+            FileLinks.Contains.Add(LinkName)
+            FileLinks.NotInTLAFoldersLinks.Add(LinkName)
+        ElseIf AlreadyProcessed Then
+            ' Updates already made.  Nothing to do here.
+        End If
+
+        Return OKToProcess
+    End Function
+
+    Private Sub ProcessLink(
+        FileLinksContainer As FileLinksContainer,
+        FileLinks As FileLinks,
+        LinkName As String)
+
+        Dim SSLinkDoc As HCStructuredStorageDoc = Nothing
+
+        Try
+            Try
+                SSLinkDoc = New HCStructuredStorageDoc(LinkName, _OpenReadWrite:=False)
+            Catch ex As Exception
+                If SSLinkDoc IsNot Nothing Then SSLinkDoc.Close()
+                FileLinksContainer.NotOpened.Add(LinkName)
+                FileLinks.Contains.Add(LinkName)
+                FileLinks.NotOpenedLinks.Add(LinkName)
+            End Try
+
+            If (SSLinkDoc IsNot Nothing) AndAlso (Not SSLinkDoc.IsFOPMaster) Then
+                FileLinks.Contains.Add(LinkName)
+            End If
+
+            If SSLinkDoc IsNot Nothing Then SSLinkDoc.Close()
+
+        Catch ex As Exception
+            If SSLinkDoc IsNot Nothing Then SSLinkDoc.Close()
+            FileLinksContainer.NotOpened.Add(LinkName)
+            FileLinks.Contains.Add(LinkName)
+            FileLinks.NotOpenedLinks.Add(LinkName)
+        End Try
+
+    End Sub
+
 
     Private Function GetContainedBy(FileLinksContainer As FileLinksContainer) As FileLinksContainer
 
@@ -931,13 +1029,15 @@ Public Class UtilsTopLevelAssembly
 End Class
 
 Public Class FileLinksContainer
-    Public Property UnprocessedFilenames As HashSet(Of String)
+    Public Property NotOpened As HashSet(Of String)
+    Public Property NotFound As HashSet(Of String)
 
     Private Property Items As Dictionary(Of String, FileLinks)
 
     Public Sub New()
         Me.Items = New Dictionary(Of String, FileLinks)(StringComparer.OrdinalIgnoreCase)
-        Me.UnprocessedFilenames = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Me.NotOpened = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Me.NotFound = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     End Sub
 
     Public Sub AddItem(FileLinks As FileLinks)
@@ -960,15 +1060,21 @@ End Class
 
 Public Class FileLinks
     Public Property Name As String
-    Public Property Contains As List(Of String)
-    Public Property ContainedBy As List(Of String)
+    Public Property Contains As HashSet(Of String)
+    Public Property NotFoundLinks As HashSet(Of String)
+    Public Property NotOpenedLinks As HashSet(Of String)
+    Public Property NotInTLAFoldersLinks As HashSet(Of String)
+    Public Property ContainedBy As HashSet(Of String)
     Public Property Visited As Boolean
     Public Property IsFOPMaster As Boolean
 
     Public Sub New(FullName As String)
         Me.Name = FullName
-        Me.Contains = New List(Of String)
-        Me.ContainedBy = New List(Of String)
+        Me.Contains = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Me.NotFoundLinks = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Me.NotOpenedLinks = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Me.NotInTLAFoldersLinks = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Me.ContainedBy = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Me.Visited = False
         Me.IsFOPMaster = False
     End Sub
