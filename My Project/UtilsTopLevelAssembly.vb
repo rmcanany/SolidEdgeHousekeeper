@@ -44,7 +44,6 @@ Public Class UtilsTopLevelAssembly
 
         If FileLinksContainer.NotOpened.Contains(TopLevelAssembly) Then
             Me.ErrorLogger.AddMessage($"Could not read top level assy '{IO.Path.GetFileName(TopLevelAssembly)}'")
-            Me.ErrorLogger.AddMessage("(See 'Select by Top Level Assembly' > 'Some Common Issues' in the Help)")
             Return New List(Of String)
         End If
 
@@ -68,12 +67,17 @@ Public Class UtilsTopLevelAssembly
         Dim UnrelatedFiles As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Dim NotInTLAFolders As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Dim NotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim HasNotFound As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim HasNotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+
         For Each FileLinks As FileLinks In FileLinksContainer.GetItems
             If FileLinks.Visited Then
                 FoundFiles.Add(FileLinks.Name)
+                If FileLinks.NotFoundLinks.Count > 0 Then HasNotFound.Add(FileLinks.Name)
                 For Each Filename As String In FileLinks.NotFoundLinks
                     FoundFiles.Add(Filename)
                 Next
+                If FileLinks.NotOpenedLinks.Count > 0 Then HasNotOpened.Add(FileLinks.Name)
                 For Each Filename As String In FileLinks.NotOpenedLinks
                     NotOpened.Add(Filename)
                 Next
@@ -86,69 +90,26 @@ Public Class UtilsTopLevelAssembly
         Next
 
         '###### Report problem files ######
-        Dim Total As Integer
-        Dim MaxToReport As Integer = 20
-        Dim MaxStragglersToAllow As Integer = 5
 
-        Total = NotInTLAFolders.Count
-        If Total > 0 Then
-            Dim NotInTLAFoldersLogger = Me.ErrorLogger.AddLogger("Files outside top level folders")
-            Dim Count As Integer = 0
+        Dim HasNotFoundLogger As Logger = Me.ErrorLogger.AddLogger("Files with links that could not be found")
+        LogProblemFiles(HasNotFound, HasNotFoundLogger)
 
-            For Each Filename As String In NotInTLAFolders.OrderBy(Function(f) f)
-                If Total > MaxToReport + MaxStragglersToAllow Then
-                    If Count = MaxToReport Then
-                        NotInTLAFoldersLogger.AddMessage($"(and {Total - Count} more)")
-                        Exit For
-                    End If
-                End If
-                NotInTLAFoldersLogger.AddMessage(Filename)
-                Count += 1
-            Next
-        End If
+        Dim HasNotOpenedLogger As Logger = Me.ErrorLogger.AddLogger("Files with links that could not be opened")
+        LogProblemFiles(HasNotOpened, HasNotOpenedLogger)
 
-        Total = NotOpened.Count
-        If Total > 0 Then
-            Dim UnprocessedFileLogger = Me.ErrorLogger.AddLogger("Unable to read these models (or any of their links)")
-            Dim Count As Integer = 0
+        Dim NotInTLAFoldersLogger = Me.ErrorLogger.AddLogger("Files outside top level folders")
+        LogProblemFiles(NotInTLAFolders, NotInTLAFoldersLogger)
 
-            For Each Filename As String In NotOpened.OrderBy(Function(f) f)
-                If Total > MaxToReport + MaxStragglersToAllow Then
-                    If Count = MaxToReport Then
-                        UnprocessedFileLogger.AddMessage($"(and {Total - Count} more)")
-                        Exit For
-                    End If
-                End If
-                UnprocessedFileLogger.AddMessage($"{Filename}")
-                Count += 1
-            Next
-            UnprocessedFileLogger.AddMessage("(See 'Select by Top Level Assembly' > 'Some Common Issues' in the Help)")
-        End If
+        Dim NotOpenedLogger = Me.ErrorLogger.AddLogger("Model files that could not be opened (or have their links followed)")
+        LogProblemFiles(NotOpened, NotOpenedLogger)
 
         Dim DraftsNotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         For Each Filename As String In FileLinksContainer.NotOpened
             Dim Extension As String = IO.Path.GetExtension(Filename)
             If Extension.ToLower = ".dft" Then DraftsNotOpened.Add(Filename)
         Next
-
-        Total = DraftsNotOpened.Count
-        If Total > 0 Then
-            Dim UnopenedDraftLogger = Me.ErrorLogger.AddLogger("Unable to read these drafts (can't tell if they belong to the top level assembly)")
-            Dim Count As Integer = 0
-
-            For Each Filename As String In DraftsNotOpened.OrderBy(Function(f) f)
-                If Total > MaxToReport + MaxStragglersToAllow Then
-                    If Count = MaxToReport Then
-                        UnopenedDraftLogger.AddMessage($"(and {Total - Count} more)")
-                        Exit For
-                    End If
-                End If
-                UnopenedDraftLogger.AddMessage($"{Filename}")
-                Count += 1
-
-            Next
-        End If
-
+        Dim DraftsNotOpenedLogger = Me.ErrorLogger.AddLogger("Draft files that could not be opened (unknown tie to the top level assembly)")
+        LogProblemFiles(DraftsNotOpened, DraftsNotOpenedLogger)
 
         '###### Report unrelated files if required ######
         If Report Then
@@ -158,6 +119,34 @@ Public Class UtilsTopLevelAssembly
         Return FoundFiles.ToList
 
     End Function
+
+    Private Sub LogProblemFiles(
+        FileList As HashSet(Of String),
+        SubLogger As Logger)
+
+        Dim Total As Integer
+        Dim MaxToReport As Integer = 20
+        Dim MaxStragglersToAllow As Integer = 5
+        Dim Count As Integer = 0
+
+        Total = FileList.Count
+
+        If Total = 0 Then Exit Sub
+
+        For Each Filename As String In FileList.OrderBy(Function(f) f)
+            If Total > MaxToReport + MaxStragglersToAllow Then
+                If Count = MaxToReport Then
+                    SubLogger.AddMessage($"(and {Total - Count} more)")
+                    Exit For
+                End If
+            End If
+            SubLogger.AddMessage($"{Filename}")
+            Count += 1
+        Next
+
+    End Sub
+
+
 
     Private Function GetAllFilesTopDown(
         TopLevelFolders As List(Of String),
