@@ -1609,7 +1609,8 @@ Public Class HCStructuredStorageDoc
             'Dim ByteArray As Byte() = OLEStream.GetData
             Dim ByteArray As Byte() = SSTools.GetData(OLEStream)
 
-            Dim FilenamesDict = ExtractFilenamesFromByteArray(ByteArray, IsAttachmentsStream:=False)
+            Dim AllFilenames As List(Of String) = Nothing
+            Dim FilenamesDict = ExtractFilenamesFromByteArray(ByteArray, IsAttachmentsStream:=False, AllFilenames:=AllFilenames)
 
             If FilenamesDict IsNot Nothing Then
                 ABSOLUTE = FilenamesDict("ABSOLUTE")
@@ -1675,6 +1676,19 @@ Public Class HCStructuredStorageDoc
                                 End If
                         End Select
                     Next
+
+                    ' Attachments can keep an older name after a part is replaced or renamed in the assembly.
+                    ' If any name stored in this JSite is in Attachments, it is still a real (missing) link.
+                    ' Report the stored ABSOLUTE name, the one the user and SE recognize.
+                    If BadName Is Nothing AndAlso DocType = ".asm" AndAlso AllFilenames IsNot Nothing Then
+                        For Each Name As String In AllFilenames
+                            If AttachmentNamesList.Contains(Name, StringComparer.OrdinalIgnoreCase) Then
+                                BadName = ABSOLUTE
+                                Exit For
+                            End If
+                        Next
+                    End If
+
                     If BadName IsNot Nothing Then
 
                         FullName = BadName 'The Items list needs this for index references to work correctly
@@ -1690,7 +1704,12 @@ Public Class HCStructuredStorageDoc
             Return FullName
         End Function
 
-        Private Function ExtractFilenamesFromByteArray(ByteArray As Byte(), IsAttachmentsStream As Boolean) As Dictionary(Of String, String)
+        Private Function ExtractFilenamesFromByteArray(
+            ByteArray As Byte(),
+            IsAttachmentsStream As Boolean,
+            Optional ByRef AllFilenames As List(Of String) = Nothing
+            ) As Dictionary(Of String, String)
+
             ' Searches the OLE byte string for model file extensions (.par, .psm, .asm, .PAR, .PSM, .ASM)
             ' Returns a dictionary
             ' {
@@ -1706,6 +1725,8 @@ Public Class HCStructuredStorageDoc
             '
             ' The IsAttachmentsStream flag simply populates the dictionary keys with
             ' all filenames (and other garbage) found in the Root/Attachments stream.
+            '
+            ' AllFilenames (optional, ByRef): receives every filename found, in search order
 
             Dim FilenamesDict As New Dictionary(Of String, String)
             Dim FilenamesList As New List(Of String)
@@ -1875,6 +1896,8 @@ Public Class HCStructuredStorageDoc
                 CurrentIdx -= 1
 
             End While
+
+            AllFilenames = FilenamesList
 
             If IsAttachmentsStream Then
                 For Each Filename In FilenamesList
