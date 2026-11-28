@@ -6,13 +6,28 @@ Public Class UtilsTopLevelAssembly
 
     Private Property RootReachables As Dictionary(Of String, Boolean)
     Private Property TopLevelFolders As List(Of String)
+    Private Property DMApp As RevisionManager.Application
+    Private Property AllLinkedFilenames As HashSet(Of String)
+    Private Property IsDriveIndexed As Boolean
+    Private Property DraftAndModelSameName As Boolean
 
+    Private Property NotFound As HashSet(Of String)
+    Private Property NotOpened As HashSet(Of String)
+    Private Property HasNotFound As HashSet(Of String)
+
+    Private Property NotInTLAFolders As HashSet(Of String)
+    Private Property HasNotOpened As HashSet(Of String)
+
+    Private ReadOnly Property ValidExtensions As List(Of String)
+    Private ReadOnly Property ValidExtensionWildcards As List(Of String)
 
     Public Sub New(_Form_Main As Form_Main, _ErrorLogger As Logger)
         Me.FMain = _Form_Main
         Me.ErrorLogger = _ErrorLogger
 
         Me.RootReachables = New Dictionary(Of String, Boolean)(StringComparer.OrdinalIgnoreCase)
+        Me.ValidExtensions = New List(Of String) From {".asm", ".par", ".psm", ".dft"}
+        Me.ValidExtensionWildcards = New List(Of String) From {"*.asm", "*.par", "*.psm", "*.dft"}
     End Sub
 
 
@@ -23,6 +38,8 @@ Public Class UtilsTopLevelAssembly
          ) As List(Of String)
 
         Me.TopLevelFolders = RemoveNestedFolders(_TopLevelFolders)
+
+        ResetProblemFileLists()
 
         '###### Get filenames in top level folders ######
         Dim AllFilenames As List(Of String)
@@ -65,10 +82,6 @@ Public Class UtilsTopLevelAssembly
         '###### Prep the TLA file list ######
         Dim FoundFiles As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Dim UnrelatedFiles As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        Dim NotInTLAFolders As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        Dim NotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        Dim HasNotFound As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        Dim HasNotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
 
         For Each FileLinks As FileLinks In FileLinksContainer.GetItems
             If FileLinks.Visited Then
@@ -89,19 +102,9 @@ Public Class UtilsTopLevelAssembly
             End If
         Next
 
-        '###### Report problem files ######
+        ''###### Report problem files ######
 
-        Dim HasNotFoundLogger As Logger = Me.ErrorLogger.AddLogger("Files with links that could not be found")
-        LogProblemFiles(HasNotFound, HasNotFoundLogger)
-
-        Dim HasNotOpenedLogger As Logger = Me.ErrorLogger.AddLogger("Files with links that could not be opened")
-        LogProblemFiles(HasNotOpened, HasNotOpenedLogger)
-
-        Dim NotInTLAFoldersLogger = Me.ErrorLogger.AddLogger("Files outside top level folders")
-        LogProblemFiles(NotInTLAFolders, NotInTLAFoldersLogger)
-
-        Dim NotOpenedLogger = Me.ErrorLogger.AddLogger("Model files that could not be opened (or have their links followed)")
-        LogProblemFiles(NotOpened, NotOpenedLogger)
+        ReportProblemFiles()
 
         Dim DraftsNotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         For Each Filename As String In FileLinksContainer.NotOpened
@@ -157,10 +160,8 @@ Public Class UtilsTopLevelAssembly
 
         AllFilenames.Add(TopLevelAssembly)
 
-        Dim ValidExtensions As New List(Of String) From {"*.asm", "*.par", "*.psm", "*.dft"}
-
         For Each TopLevelFolder As String In TopLevelFolders
-            GetFilesAndRecurseSubs(TopLevelFolder, ValidExtensions, AllFilenames)
+            GetFilesAndRecurseSubs(TopLevelFolder, AllFilenames)
         Next
 
         Return AllFilenames
@@ -168,14 +169,13 @@ Public Class UtilsTopLevelAssembly
 
     Private Sub GetFilesAndRecurseSubs(
         Path As String,
-        ValidExtensions As List(Of String),
         ByRef AllFilenames As List(Of String))
 
         If CheckInterruptRequest() Then Return
 
         Try
             '###### COLLECT ELIGIBLE FILES IN THIS DIRECTORY ######
-            Dim tmpFiles = FileIO.FileSystem.GetFiles(Path, FileIO.SearchOption.SearchTopLevelOnly, ValidExtensions.ToArray)
+            Dim tmpFiles = FileIO.FileSystem.GetFiles(Path, FileIO.SearchOption.SearchTopLevelOnly, Me.ValidExtensionWildcards.ToArray)
             For Each tmpFile As String In tmpFiles
                 If Not AllFilenames.Contains(tmpFile, StringComparer.OrdinalIgnoreCase) Then
                     FMain.TextBoxStatus.Text = $"Getting files {IO.Path.GetFileName(tmpFile)}"
@@ -186,7 +186,7 @@ Public Class UtilsTopLevelAssembly
             '###### FOLLOW ANY DIRECTORIES ######
             Dim tmpPaths = FileIO.FileSystem.GetDirectories(Path, FileIO.SearchOption.SearchTopLevelOnly)
             For Each tmpPath As String In tmpPaths
-                GetFilesAndRecurseSubs(tmpPath, ValidExtensions, AllFilenames)
+                GetFilesAndRecurseSubs(tmpPath, AllFilenames)
             Next
 
         Catch ex As UnauthorizedAccessException
@@ -203,9 +203,9 @@ Public Class UtilsTopLevelAssembly
 
         Dim FileLinksContainer As New FileLinksContainer
 
-        Dim ParentExtensions As List(Of String) = {".par", ".psm", ".asm", ".dft"}.ToList
+        Dim ProcessingOrder As List(Of String) = {".par", ".psm", ".asm", ".dft"}.ToList
 
-        For Each ParentExtension As String In ParentExtensions
+        For Each ParentExtension As String In ProcessingOrder
             For Each Filename As String In AllFilenames
 
                 If Not IO.Path.GetExtension(Filename).ToLower = ParentExtension Then
@@ -270,25 +270,25 @@ Public Class UtilsTopLevelAssembly
 
         Dim OKToProcess As Boolean = True
 
-        Dim NotOpened As Boolean = False
-        Dim NotFound As Boolean = False
-        Dim NotInTLAFolders As Boolean = False
-        Dim AlreadyProcessed As Boolean = False
+        Dim IsNotOpened As Boolean = False
+        Dim IsNotFound As Boolean = False
+        Dim IsNotInTLAFolders As Boolean = False
+        Dim IsAlreadyProcessed As Boolean = False
 
         ' ## KNOWN BAD ##
         If OKToProcess AndAlso FileLinksContainer.NotOpened.Contains(LinkName) Then
-            NotOpened = True
+            IsNotOpened = True
             OKToProcess = False
         End If
 
         If OKToProcess AndAlso FileLinksContainer.NotFound.Contains(LinkName) Then
-            NotFound = True
+            IsNotFound = True
             OKToProcess = False
         End If
 
         ' ## OUTSIDE TOP LEVEL FOLDERS ##
         If OKToProcess AndAlso Not FileInTopLevelFolders(LinkName) Then
-            NotInTLAFolders = True
+            IsNotInTLAFolders = True
             OKToProcess = False
         End If
 
@@ -296,7 +296,7 @@ Public Class UtilsTopLevelAssembly
         Dim LinkFileLinks As FileLinks = FileLinksContainer.GetItem(LinkName)
 
         If OKToProcess AndAlso LinkFileLinks IsNot Nothing Then
-            AlreadyProcessed = True
+            IsAlreadyProcessed = True
             OKToProcess = False
 
             If Not LinkFileLinks.IsFOPMaster Then
@@ -306,28 +306,28 @@ Public Class UtilsTopLevelAssembly
 
         ' ## UNREACHABLE PATH ##
         If OKToProcess AndAlso (LinkName.Length > 260 OrElse Not IsRootReachable(LinkName, RootReachables)) Then
-            NotOpened = True
+            IsNotOpened = True
             OKToProcess = False
         End If
 
         ' ## NOT FOUND ##
         If OKToProcess AndAlso Not IO.File.Exists(LinkName) Then
-            NotFound = True
+            IsNotFound = True
             OKToProcess = False
         End If
 
-        If NotFound Then
+        If IsNotFound Then
             FileLinksContainer.NotFound.Add(LinkName) ' Should do no harm if already in list.
             FileLinks.Contains.Add(LinkName)
             FileLinks.NotFoundLinks.Add(LinkName)
-        ElseIf NotOpened Then
+        ElseIf IsNotOpened Then
             FileLinksContainer.NotOpened.Add(LinkName) ' Should do no harm if already in list.
             FileLinks.Contains.Add(LinkName)
             FileLinks.NotOpenedLinks.Add(LinkName)
-        ElseIf NotInTLAFolders Then
+        ElseIf IsNotInTLAFolders Then
             FileLinks.Contains.Add(LinkName)
             FileLinks.NotInTLAFoldersLinks.Add(LinkName)
-        ElseIf AlreadyProcessed Then
+        ElseIf IsAlreadyProcessed Then
             ' Updates already made.  Nothing to do here.
         End If
 
@@ -449,9 +449,9 @@ Public Class UtilsTopLevelAssembly
 
 
     Public Function GetLinksBottomUp(
-        TopLevelFolders As List(Of String),
+        _TopLevelFolders As List(Of String),
         TopLevelAssembly As String,
-        DraftAndModelSameName As Boolean,
+        _DraftAndModelSameName As Boolean,
         Report As Boolean
         ) As List(Of String)
 
@@ -460,41 +460,34 @@ Public Class UtilsTopLevelAssembly
         ' Affected Functions: GetLinksBottomUp, FollowLinksBottomUp, GetWhereUsedBottomUp.
         ' Did not change variable names, eg DMApp is now a RevisionManager.Application
 
-        Dim AllLinkedFilenames As New List(Of String)
-        Dim tmpAllLinkedFilenames As New List(Of String)
-        Dim FoundFiles As New List(Of String)
-        Dim AllFilenames As New Dictionary(Of String, String)
-        Dim IndexedDrives As New List(Of String)
-        Dim IsDriveIndexed As Boolean = False
+        Me.AllLinkedFilenames = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Me.TopLevelFolders = RemoveNestedFolders(_TopLevelFolders)
+        Me.DraftAndModelSameName = _DraftAndModelSameName
 
-        Dim TopLevelFolder As String
-        Dim tmpAllLinkedFilename As String
+        ResetProblemFileLists()
 
         FMain.TextBoxStatus.Text = $"Opening {System.IO.Path.GetFileName(TopLevelAssembly)}"
 
-        TopLevelFolders = RemoveNestedFolders(TopLevelFolders)
-
-        Dim DMApp As RevisionManager.Application = Nothing
         Dim Proceed As Boolean = True
 
         Try
-            DMApp = New RevisionManager.Application
-            Dim TLADoc As RevisionManager.Document
-
+            Me.DMApp = New RevisionManager.Application
             DMApp.Visible = 0
             DMApp.DisplayAlerts = 0
             FMain.Activate()
 
+            Dim TLADoc As RevisionManager.Document
             TLADoc = CType(DMApp.OpenFileInRevisionManager(TopLevelAssembly), RevisionManager.Document)
 
             If TLADoc Is Nothing OrElse TLADoc.LinkedDocuments Is Nothing Then
                 Proceed = False
                 Me.ErrorLogger.AddMessage($"Revision Manager unable to open '{IO.Path.GetFileName(TopLevelAssembly)}'")
             Else
-                If TopLevelFolders.Count > 0 Then
+                If Me.TopLevelFolders.Count > 0 Then
+                    Dim IndexedDrives As New List(Of String)
                     IndexedDrives = GetIndexedDrives()
 
-                    For Each TopLevelFolder In TopLevelFolders
+                    For Each TopLevelFolder In Me.TopLevelFolders
 
                         IsDriveIndexed = False
                         If IndexedDrives.Count > 0 Then
@@ -506,32 +499,19 @@ Public Class UtilsTopLevelAssembly
                             Next
                         End If
 
-                        tmpAllLinkedFilenames = FollowLinksBottomUp(DMApp, TLADoc, AllLinkedFilenames,
-                                                 TopLevelFolder, AllFilenames, IsDriveIndexed, DraftAndModelSameName)
+                        FollowLinksBottomUp(TLADoc, TopLevelFolder)
 
                         If CheckInterruptRequest() Then Return New List(Of String)
-
-                        For Each tmpAllLinkedFilename In tmpAllLinkedFilenames
-                            If Not AllLinkedFilenames.Contains(tmpAllLinkedFilename, StringComparer.OrdinalIgnoreCase) Then
-                                AllLinkedFilenames.Add(tmpAllLinkedFilename)
-                            End If
-                        Next
 
                     Next
                 Else
                     ' Bare top level assy.  Call FollowLinksBottomUp with TopLevelFolder = ""
                     ' Since there are no folders to process, indexed drives are not relevant.
 
-                    tmpAllLinkedFilenames = FollowLinksBottomUp(DMApp, TLADoc, AllLinkedFilenames,
-                                                 "", AllFilenames, IsDriveIndexed:=False, DraftAndModelSameName)
+                    Me.IsDriveIndexed = False
+                    FollowLinksBottomUp(TLADoc, "")
 
                     If CheckInterruptRequest() Then Return New List(Of String)
-
-                    For Each tmpAllLinkedFilename In tmpAllLinkedFilenames
-                        If Not AllLinkedFilenames.Contains(tmpAllLinkedFilename, StringComparer.OrdinalIgnoreCase) Then
-                            AllLinkedFilenames.Add(tmpAllLinkedFilename)
-                        End If
-                    Next
 
                 End If
             End If
@@ -552,17 +532,18 @@ Public Class UtilsTopLevelAssembly
                 End If
             Catch ex As Exception
             End Try
+            DMApp = Nothing
         End Try
 
-        ' TODO: Account for FMain.MoveMissingToExcluded.
-        For Each Filename In AllLinkedFilenames
-            If Not FoundFiles.Contains(Filename, StringComparer.OrdinalIgnoreCase) Then
-                FoundFiles.Add(Filename)
-            End If
-        Next
+        AllLinkedFilenames.ExceptWith(Me.NotOpened)
+        AllLinkedFilenames.UnionWith(Me.NotFound)
+
+        Dim FoundFiles As List(Of String) = AllLinkedFilenames.ToList
+
+        ReportProblemFiles()
 
         If Proceed And Report Then
-            GetUnrelatedFilesBottomUp(TopLevelFolders, FoundFiles)
+            GetUnrelatedFilesBottomUp(Me.TopLevelFolders, FoundFiles)
 
             If CheckInterruptRequest() Then Return New List(Of String)
         End If
@@ -571,143 +552,168 @@ Public Class UtilsTopLevelAssembly
 
     End Function
 
-    Private Function FollowLinksBottomUp(
-        DMApp As RevisionManager.Application,
+    Private Sub FollowLinksBottomUp(
         DMDoc As RevisionManager.Document,
-        AllLinkedFilenames As List(Of String),
-        TopLevelFolder As String,
-        AllFilenames As Dictionary(Of String, String),
-        IsDriveIndexed As Boolean,
-        DraftAndModelSameName As Boolean
-        ) As List(Of String)
+        TopLevelFolder As String
+        )
 
-        Dim LinkedDocs As RevisionManager.LinkedDocuments
-        Dim LinkedDoc As RevisionManager.Document
-        Dim LinkedDocName As String
-        Dim ValidExtensions As New List(Of String)
-        Dim Extension As String
-        Dim WhereUsedFiles As New List(Of String)
-        Dim WhereUsedFile As String
-        Dim tf As Boolean
-
-        Dim Filename As String
-
-        Dim WhereUsedDoc As RevisionManager.Document
-        Dim WhereUsedLinkedDocs As RevisionManager.LinkedDocuments
-        Dim WhereUsedLinkedDoc As RevisionManager.Document
-
-        If CheckInterruptRequest() Then Return AllLinkedFilenames
-
-        ValidExtensions.AddRange({".asm", ".par", ".psm", ".dft"})
-
-        Filename = DMDoc.FullName
+        If CheckInterruptRequest() Then Exit Sub
 
         Dim UC As New UtilsCommon
 
-        Filename = UC.GetFOAFilename(Filename)
+        Dim Filename As String = UC.GetFOAFilename(DMDoc.FullName)
 
-        If FileIO.FileSystem.FileExists(Filename) Then
-            tf = Not AllLinkedFilenames.Contains(Filename, StringComparer.OrdinalIgnoreCase)
-            If tf Then
-                AllLinkedFilenames.Add(Filename)
+        If Not IO.File.Exists(Filename) Then
+            Me.NotFound.Add(Filename)
+            Exit Sub
+        End If
 
-                UpdateStatus("Follow Links", Filename)
+        If Not AllLinkedFilenames.Contains(Filename) Then
+            AllLinkedFilenames.Add(Filename)
 
-                ' In case of corrupted file or other problem
-                Try
+            UpdateStatus("Follow Links", Filename)
 
-                    ' Get any draft files containing this file.
-                    WhereUsedFiles = GetWhereUsedBottomUp(DMApp, TopLevelFolder, Filename, IsDriveIndexed, DraftAndModelSameName)
+            ' In case of corrupted file or other problem
+            Try
+                DoWhereUsed(Filename, TopLevelFolder)
 
-                    For Each WhereUsedFile In WhereUsedFiles
+                If CheckInterruptRequest() Then Exit Sub
 
-                        If CheckInterruptRequest() Then Return AllLinkedFilenames
+                ' Follow links contained by this file, if any.
+                Dim tf As Boolean
+                If FMain.TLAIncludePartCopies Then
+                    tf = True
+                Else
+                    tf = System.IO.Path.GetExtension(Filename).ToLower = ".asm"
+                    tf = tf Or System.IO.Path.GetExtension(Filename).ToLower = ".dft"
+                End If
 
-                        If Not AllLinkedFilenames.Contains(WhereUsedFile, StringComparer.OrdinalIgnoreCase) Then
+                If tf Then
+                    DoSubLinks(Filename, DMDoc, TopLevelFolder)
+                End If
+
+            Catch ex As Exception
+                Me.NotOpened.Add(Filename)
+            End Try
+        End If
+
+    End Sub
+
+    Private Sub DoWhereUsed(
+        Filename As String,
+        TopLevelFolder As String)
+
+        Dim UC As New UtilsCommon
+
+        ' Get any draft files containing this file.
+        Dim WhereUsedFiles As List(Of String) = GetWhereUsedBottomUp(TopLevelFolder, Filename)
+
+        For Each WhereUsedFile As String In WhereUsedFiles
+
+            If CheckInterruptRequest() Then Exit Sub
+
+            If Not AllLinkedFilenames.Contains(WhereUsedFile) Then
+
+                Dim Extension = IO.Path.GetExtension(WhereUsedFile).ToLower
+                If Extension = ".dft" Then
+                    If IO.File.Exists(WhereUsedFile) Then
+                        If UC.IsSEFileReadable(WhereUsedFile) Then
                             AllLinkedFilenames.Add(WhereUsedFile)
+                            Dim WhereUsedDoc As RevisionManager.Document = Nothing
+                            Try
+                                WhereUsedDoc = CType(DMApp.OpenFileInRevisionManager(WhereUsedFile), RevisionManager.Document)
+                                Dim WhereUsedLinkedDocs As RevisionManager.LinkedDocuments = CType(WhereUsedDoc.LinkedDocuments, RevisionManager.LinkedDocuments)
+                                For Each WhereUsedLinkedDoc As RevisionManager.Document In WhereUsedLinkedDocs
+                                    Dim WhereUsedLinkedDocName = UC.GetFOAFilename(WhereUsedLinkedDoc.FullName)
+                                    If Me.ValidExtensions.Contains(IO.Path.GetExtension(WhereUsedLinkedDocName).ToLower) Then
 
-                            Extension = IO.Path.GetExtension(WhereUsedFile).ToLower
-                            If Extension = ".dft" And IO.File.Exists(WhereUsedFile) Then
-                                Try
-                                    WhereUsedDoc = CType(DMApp.OpenFileInRevisionManager(WhereUsedFile), RevisionManager.Document)
-                                    WhereUsedLinkedDocs = CType(WhereUsedDoc.LinkedDocuments, RevisionManager.LinkedDocuments)
-                                    For Each WhereUsedLinkedDoc In WhereUsedLinkedDocs
-                                        AllLinkedFilenames = FollowLinksBottomUp(DMApp, WhereUsedLinkedDoc, AllLinkedFilenames,
-                                                                             TopLevelFolder, AllFilenames, IsDriveIndexed, DraftAndModelSameName)
-                                    Next
-                                    WhereUsedDoc.Close()
-                                Catch ex As Exception
-                                End Try
-                            End If
-                        End If
-                    Next
+                                        ' FOP Masters can have links to many unrelated files.  For example, a fastener.  
+                                        ' Do not include them, or follow their links.
+                                        Dim FOPStatus As Integer
+                                        WhereUsedLinkedDoc.IsDocumentFOP(FOPStatus)
 
-                    If FMain.TLAIncludePartCopies Then
-                        tf = True
-                    Else
-                        tf = System.IO.Path.GetExtension(Filename).ToLower = ".asm"
-                        tf = tf Or System.IO.Path.GetExtension(Filename).ToLower = ".dft"
-                    End If
-
-                    ' Follow links contained by this file, if any.
-                    If tf Then
-                        LinkedDocs = CType(DMDoc.LinkedDocuments, RevisionManager.LinkedDocuments)
-                        If LinkedDocs.Count > 0 Then
-                            For Each LinkedDoc In LinkedDocs
-
-                                If CheckInterruptRequest() Then Return AllLinkedFilenames
-
-                                ' Get FOP status
-                                Dim FOPStatus As Integer
-                                LinkedDoc.IsDocumentFOP(FOPStatus)
-
-                                ' FOP Masters can have links to many unrelated files.  For example, a fastener.  
-                                ' Do not include them, or follow their links.
-                                If Not (FOPStatus = RevisionManager.DocFOPStatus.FOPMasterDocument) Then
-                                    LinkedDocName = LinkedDoc.FullName
-
-                                    LinkedDocName = UC.GetFOAFilename(LinkedDocName)
-
-                                    Extension = IO.Path.GetExtension(LinkedDocName).ToLower
-
-                                    If ValidExtensions.Contains(Extension) Then
-                                        If IO.File.Exists(LinkedDocName) Then
-                                            AllLinkedFilenames = FollowLinksBottomUp(DMApp, LinkedDoc, AllLinkedFilenames, TopLevelFolder, AllFilenames, IsDriveIndexed, DraftAndModelSameName)
-                                        Else
-                                            Dim s As String = $"File has missing links '{Filename}'"
-                                            If Not Me.ErrorLogger.ContainsMessage(s) Then Me.ErrorLogger.AddMessage(s)
-                                            If Not FMain.MoveMissingToExcluded Then
-                                                s = $"File not found '{LinkedDocName}'"
-                                                If Not Me.ErrorLogger.ContainsMessage(s) Then Me.ErrorLogger.AddMessage(s)
+                                        If Not (FOPStatus = RevisionManager.DocFOPStatus.FOPMasterDocument) Then
+                                            If IO.File.Exists(WhereUsedLinkedDocName) Then
+                                                If UC.IsSEFileReadable(WhereUsedLinkedDocName) Then
+                                                    FollowLinksBottomUp(WhereUsedLinkedDoc, TopLevelFolder)
+                                                Else
+                                                    Me.NotOpened.Add(WhereUsedLinkedDocName)
+                                                    Me.HasNotOpened.Add(WhereUsedFile)
+                                                End If
+                                            Else
+                                                Me.NotFound.Add(WhereUsedLinkedDocName)
+                                                Me.HasNotFound.Add(WhereUsedFile)
                                             End If
                                         End If
                                     End If
+                                Next
+                            Catch ex As Exception
+                                Me.NotOpened.Add(WhereUsedFile)
+                            Finally
+                                Try
+                                    If WhereUsedDoc IsNot Nothing Then WhereUsedDoc.Close()
+                                Catch ex As Exception
+                                End Try
+                            End Try
+                        Else
+                            Me.NotOpened.Add(WhereUsedFile)
+                        End If
+                    End If
+                End If
+            End If
+        Next
 
-                                End If
-                            Next
+    End Sub
 
+    Private Sub DoSubLinks(
+        Filename As String,
+        DMDoc As RevisionManager.Document,
+        TopLevelFolder As String
+        )
+
+        Dim UC As New UtilsCommon
+
+        Dim LinkedDocs As RevisionManager.LinkedDocuments = CType(DMDoc.LinkedDocuments, RevisionManager.LinkedDocuments)
+        If LinkedDocs.Count > 0 Then
+            For Each LinkedDoc As RevisionManager.Document In LinkedDocs
+
+                If CheckInterruptRequest() Then Exit Sub
+
+                Dim LinkedDocName = UC.GetFOAFilename(LinkedDoc.FullName)
+
+                If Me.ValidExtensions.Contains(IO.Path.GetExtension(LinkedDocName).ToLower) Then
+
+                    ' FOP Masters can have links to many unrelated files.  For example, a fastener.  
+                    ' Do not include them, or follow their links.
+                    Dim FOPStatus As Integer
+                    LinkedDoc.IsDocumentFOP(FOPStatus)
+
+                    If Not (FOPStatus = RevisionManager.DocFOPStatus.FOPMasterDocument) Then
+                        If IO.File.Exists(LinkedDocName) Then
+                            If UC.IsSEFileReadable(LinkedDocName) Then
+                                FollowLinksBottomUp(LinkedDoc, TopLevelFolder)
+                            Else
+                                Me.NotOpened.Add(LinkedDocName)
+                                Me.HasNotOpened.Add(Filename)
+                            End If
+                        Else
+                            Me.NotFound.Add(LinkedDocName)
+                            Me.HasNotFound.Add(Filename)
                         End If
 
                     End If
-                Catch ex As Exception
-                End Try
-            End If
-        Else
-            If Not FMain.MoveMissingToExcluded Then
-                Me.ErrorLogger.AddMessage($"File not found '{Filename}'")
-            End If
+                End If
+
+            Next
+
         End If
 
-        Return AllLinkedFilenames
+    End Sub
 
-    End Function
 
     Private Function GetWhereUsedBottomUp(
-        DMApp As RevisionManager.Application,
         TopLevelFolder As String,
-        Filename As String,
-        IsDriveIndexed As Boolean,
-        DraftAndModelSameName As Boolean
+        Filename As String
         ) As List(Of String)
 
         Dim AllWhereUsedFileNames As New List(Of String)
@@ -727,8 +733,6 @@ Public Class UtilsTopLevelAssembly
             End If
             Return AllWhereUsedFileNames
         End If
-
-        Dim WhereUsedDocuments As New List(Of RevisionManager.Document)
 
         If Not IO.Path.GetExtension(Filename).ToLower = ".dft" Then  ' Draft files are not "Used" anywhere.
             If Not IsDriveIndexed Then
@@ -791,11 +795,9 @@ Public Class UtilsTopLevelAssembly
             Exit Sub
         End If
 
-        Dim ValidSEExtensions As New List(Of String) From {"*.asm", "*.par", "*.psm", "*.dft"}
-
         For Each TopLevelFolder In TopLevelFolders
             Dim SomeFiles As New List(Of String)
-            GetFilesAndRecurseSubs(TopLevelFolder, ValidSEExtensions, SomeFiles)
+            GetFilesAndRecurseSubs(TopLevelFolder, SomeFiles)
 
             For Each Filename In SomeFiles
                 If Not Foundfiles.Contains(Filename, StringComparer.OrdinalIgnoreCase) Then
@@ -849,9 +851,7 @@ Public Class UtilsTopLevelAssembly
 
     End Sub
 
-    Private Function RemoveNestedFolders(
-        TopLevelFolders As List(Of String)
-        ) As List(Of String)
+    Private Function RemoveNestedFolders(_TopLevelFolders As List(Of String)) As List(Of String)
 
         ' Sorts the list
         ' [
@@ -872,11 +872,11 @@ Public Class UtilsTopLevelAssembly
         Dim tmpFolders As New List(Of String)
         Dim OutFolders As New List(Of String)
 
-        If TopLevelFolders.Count < 2 Then
-            Return TopLevelFolders
+        If _TopLevelFolders.Count < 2 Then
+            Return _TopLevelFolders
         End If
 
-        For Each Dirname In TopLevelFolders
+        For Each Dirname In _TopLevelFolders
             If Dirname.EndsWith("\") Then  ' Deal with pre-existing trailing backslash, eg 'c:\'
                 Dirname = Dirname.Remove(Dirname.Length - 1)
             End If
@@ -1015,6 +1015,32 @@ Public Class UtilsTopLevelAssembly
 
         Return IsIn
     End Function
+
+    Private Sub ResetProblemFileLists()
+        NotFound = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        NotOpened = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        HasNotFound = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        NotInTLAFolders = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        HasNotOpened = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+    End Sub
+
+    Private Sub ReportProblemFiles()
+        '###### Report problem files ######
+
+        Dim HasNotFoundLogger As Logger = Me.ErrorLogger.AddLogger("Files with links that could not be found")
+        LogProblemFiles(HasNotFound, HasNotFoundLogger)
+
+        Dim HasNotOpenedLogger As Logger = Me.ErrorLogger.AddLogger("Files with links that could not be opened")
+        LogProblemFiles(HasNotOpened, HasNotOpenedLogger)
+
+        Dim NotInTLAFoldersLogger = Me.ErrorLogger.AddLogger("Files outside top level folders")
+        LogProblemFiles(NotInTLAFolders, NotInTLAFoldersLogger)
+
+        Dim NotOpenedLogger = Me.ErrorLogger.AddLogger("Files that could not be opened (or have their links followed)")
+        LogProblemFiles(NotOpened, NotOpenedLogger)
+
+
+    End Sub
 End Class
 
 Public Class FileLinksContainer

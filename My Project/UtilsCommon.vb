@@ -26,6 +26,73 @@ Public Class UtilsCommon
 
     End Function
 
+    Public Function IsSEFileReadable(Filename As String) As Boolean
+        ' Checks that a file is a Solid Edge document, without opening it in SE.
+        ' SE files are OLE compound documents.  The OLE root entry holds a CLSID
+        ' identifying the program that owns the file, one per SE file type.
+        ' Any of the SE CLSIDs is accepted, regardless of extension.  A .par renamed to .psm still passes.
+        ' Does not detect damage inside an otherwise valid SE file.
+
+        ' In order: .par, .psm, .asm, .asm (family of assemblies or alternate positions), .dft
+        Dim SEClsids As New List(Of Guid) From {
+            New Guid("23C52E80-4698-11CE-B307-0800363A1E02"),
+            New Guid("DD8522E0-2375-11D0-AC05-080036FD1802"),
+            New Guid("00C6BF00-483B-11CE-951A-08003601BE52"),
+            New Guid("04D613A0-A322-40B5-A2A4-36CA0DE6F5D9"),
+            New Guid("016B11FB-CDC0-11CE-A035-08003601E53B")
+            }
+
+        Try
+            Using fs As New IO.FileStream(Filename, IO.FileMode.Open, IO.FileAccess.Read, IO.FileShare.ReadWrite)
+
+                ' ## OLE signature, first 8 bytes of the 512-byte header ##
+                Dim Header(511) As Byte          ' VB array size is the upper bound, so (511) means 512 bytes
+                If Not ReadBytes(fs, Header) Then Return False
+
+                Dim Signature As Byte() = {&HD0, &HCF, &H11, &HE0, &HA1, &HB1, &H1A, &HE1}
+                For i = 0 To Signature.Length - 1
+                    If Header(i) <> Signature(i) Then Return False
+                Next
+
+                ' ## Locate the root entry ##
+                ' Sector size is 2^(value at &H1E), usually 512.  First directory sector number is at &H30.
+                ' Sector N starts after the header, at (N + 1) * SectorSize.
+                ' The root entry is always the first entry of the first directory sector.
+                ' Its CLSID is the 16 bytes at offset 80 within the entry.
+                Dim SectorShift As Integer = BitConverter.ToUInt16(Header, &H1E)
+                If SectorShift < 7 OrElse SectorShift > 16 Then Return False   ' Spec allows 9 or 12.  Anything wild means a bad header.
+                Dim SectorSize As Long = 1L << SectorShift
+                Dim DirStart As Long = BitConverter.ToInt32(Header, &H30)
+                If DirStart < 0 Then Return False
+
+                Dim ClsidOffset As Long = (DirStart + 1) * SectorSize + 80
+                If ClsidOffset + 16 > fs.Length Then Return False
+
+                fs.Position = ClsidOffset
+                Dim ClsidBytes(15) As Byte
+                If Not ReadBytes(fs, ClsidBytes) Then Return False
+
+                Return SEClsids.Contains(New Guid(ClsidBytes))
+
+            End Using
+        Catch ex As Exception
+            Return False
+        End Try
+
+    End Function
+
+    Private Function ReadBytes(fs As IO.FileStream, Buffer As Byte()) As Boolean
+        ' FileStream.Read can return fewer bytes than asked for.  Keep reading until the buffer is full.
+        ' Returns False if the file ends first.
+        Dim Offset As Integer = 0
+        While Offset < Buffer.Length
+            Dim n As Integer = fs.Read(Buffer, Offset, Buffer.Length - Offset)
+            If n <= 0 Then Return False
+            Offset += n
+        End While
+        Return True
+    End Function
+
     Public Function GetDirectoryName(FilePath As String) As String
         Return GetDirectoryFilenameExtension(FilePath).Directory
     End Function
