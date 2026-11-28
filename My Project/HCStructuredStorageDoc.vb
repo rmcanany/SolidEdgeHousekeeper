@@ -1643,7 +1643,7 @@ Public Class HCStructuredStorageDoc
                         Select Case Target.ToUpper
                             Case "ABSOLUTE"
                                 If DocType = ".asm" Then
-                                    If AttachmentNamesList.Contains(ABSOLUTE) Then
+                                    If AttachmentNamesList.Contains(ABSOLUTE, StringComparer.OrdinalIgnoreCase) Then
                                         BadName = ABSOLUTE
                                         Exit For
                                     End If
@@ -1653,7 +1653,9 @@ Public Class HCStructuredStorageDoc
                                 End If
                             Case "RELATIVE"
                                 If DocType = ".asm" Then
-                                    If AttachmentNamesList.Contains(CONTAINER) Then
+                                    ' Intentionally tests CONTAINER, not RELATIVE: matching RELATIVE reports a computed
+                                    ' (often 8.3) path instead of the stored ABSOLUTE name the user recognizes.
+                                    If AttachmentNamesList.Contains(CONTAINER, StringComparer.OrdinalIgnoreCase) Then
                                         BadName = RELATIVE
                                         Exit For
                                     End If
@@ -1663,7 +1665,7 @@ Public Class HCStructuredStorageDoc
                                 End If
                             Case "CONTAINER"
                                 If DocType = ".asm" Then
-                                    If AttachmentNamesList.Contains(CONTAINER) Then
+                                    If AttachmentNamesList.Contains(CONTAINER, StringComparer.OrdinalIgnoreCase) Then
                                         BadName = CONTAINER
                                         Exit For
                                     End If
@@ -1991,6 +1993,8 @@ Public Class HCStructuredStorageDoc
             Dim ByteArray As Byte() = SSTools.GetData(JPropertiesStream)
 
             Dim ValidArray As Byte() = {&H4F, &H4C, &H45, &H53, &H40, &H0, &H1, &H0}
+            ' Below, index 5 changes from &H0 to &H10.  It marks a mirror assembly's link to its source.
+            Dim ValidMirrorAssyArray As Byte() = {&H4F, &H4C, &H45, &H53, &H40, &H10, &H1, &H0}
 
             If ByteArray Is Nothing OrElse Not ByteArray.Count = ValidArray.Count Then
                 ValidStream = False
@@ -1999,7 +2003,7 @@ Public Class HCStructuredStorageDoc
             If ValidStream Then
                 ' Note the last ValidArray byte is not checked.  It appears to be some sort of file counter
                 For i = 0 To ValidArray.Count - 2
-                    If Not ByteArray(i) = ValidArray(i) Then
+                    If Not (ByteArray(i) = ValidArray(i) OrElse ByteArray(i) = ValidMirrorAssyArray(i)) Then
                         ValidStream = False
                         Exit For
                     End If

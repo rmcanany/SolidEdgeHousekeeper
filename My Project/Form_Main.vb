@@ -2014,6 +2014,16 @@ Public Class Form_Main
 
     Private Sub BT_TopLevelAsm_Click(sender As Object, e As EventArgs) Handles BT_TopLevelAsm.Click
 
+        For Each tmpItem As ListViewItem In ListViewSources.Items
+            If tmpItem.Tag.ToString = "asm" Then
+                Dim s As String = $"Only one top-level assembly is allowed.{vbCrLf}"
+                s = $"{s}To continue, please delete the existing one from the list.{vbCrLf}"
+                s = $"{s}Also verify any existing top-level folders are still needed."
+                MsgBox(s, vbOKOnly)
+                Exit Sub
+            End If
+        Next
+
         Dim tmpFileDialog As New OpenFileDialog
         tmpFileDialog.Title = "Select an assembly file"
         tmpFileDialog.Filter = "asm files|*.asm"
