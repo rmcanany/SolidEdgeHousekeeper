@@ -204,7 +204,7 @@ Here are a few reasons the search can run into problems.
 - The file name (including path) has more than 260 characters, and long paths aren't enabled in Windows.
 - The file is not a SE file, a newer version, or otherwise not readable.
 
-As noted, the log file shows any unprocessed files.  The program populates the list with files it *did* find.  That way, you can decide how to proceed.
+As noted, the log file shows any unprocessed files.  The program populates the list with files it *did* find.  That way, you can decide how to proceed.  (Note, the option `Move missing files to the Excluded files section` affects whether missing files are reported in the log file or shown in the Excluded section of the list.  See the [<ins>**Configuration Tab -- General Page**</ins>](#general-page) for details.)
 
 One final thing to know.  The search reads the last-saved version of any file.  If a file is open with unsaved changes, the results may not be accurate.
 
