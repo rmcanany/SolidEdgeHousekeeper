@@ -1660,52 +1660,8 @@ Public Class TaskUpdateBlocks
                     TextBox.Text = Me.BlockLibrary
 
                     If Not Me.StructuredStorageEdit Then
-
-                        ' ###### Bypassing populating block names using SE.  Slow and unexpected. ######
-                        ' ###### User will need to Edit list > Update to populate the names. ######
-
-                        'Form_Main.Cursor = Cursors.WaitCursor
-
-                        'OleMessageFilter.Register()
-
-                        'Dim USEA As New UtilsSEApp(Form_Main)
-                        'USEA.ErrorLogger = New Logger("Update block library", Nothing)
-                        'Form_Main.TextBoxStatus.Text = "Starting Solid Edge..."
-
-                        'USEA.SEStart(RunInBackground:=False, UseCurrentSession:=True, NoUpdateMRU:=False, ProcessDraftsInactive:=False)
-
-                        'Dim SEDoc As SolidEdgeDraft.DraftDocument = CType(USEA.SEApp.Documents.Open(Me.BlockLibrary), SolidEdgeDraft.DraftDocument)
-
-                        'Dim Blocks As SolidEdgeDraft.Blocks = SEDoc.Blocks
-
-                        'Dim tmpBlockLibraryBlockNames As New List(Of String)
-                        'tmpBlockLibraryBlockNames.Add("")
-
-                        'If Blocks IsNot Nothing Then
-                        '    For Each Block As SolidEdgeDraft.Block In Blocks
-                        '        tmpBlockLibraryBlockNames.Add(Block.Name)
-                        '    Next
-                        'End If
-
-                        'tmpBlockLibraryBlockNames.Sort()
-                        'Me.BlockLibraryBlockNames = tmpBlockLibraryBlockNames
-
-                        'SEDoc.Close(False)
-
-                        ''USEA.SEStop(UseCurrentSession:=True)
-                        'USEA.SEStop(UseCurrentSession:=Form_Main.UseCurrentSession)
-
-                        'OleMessageFilter.Revoke()
-
-                        'Form_Main.Cursor = Cursors.Default
+                        ' TODO: Pretty sure this can't happen now.  Need to check.
                     Else
-                        'Dim SSDoc As New HCStructuredStorageDoc(Me.BlockLibrary, _OpenReadWrite:=False)
-                        'SSDoc.ReadBlockLibrary()
-
-                        'Me.BlockLibraryBlockNames = SSDoc.GetBlockLibraryBlockNames
-                        'Me.BlockLibraryBlockNames.Sort()
-
-                        'If SSDoc IsNot Nothing Then SSDoc.Close()
 
                         Dim SSDoc As HCStructuredStorageDoc = Nothing
                         Try
@@ -1717,7 +1673,6 @@ Public Class TaskUpdateBlocks
                             Me.BlockLibraryBlockNames = tmpBlockLibraryBlockNames
                         Catch ex As Exception
                             If SSDoc IsNot Nothing Then SSDoc.Close()
-                            'Me.BlockLibraryBlockNames.Clear()
                             Me.BlockLibraryBlockNames = New List(Of String) ' Triggers update of the form DGV
 
                             MsgBox($"Could not read blocks from {IO.Path.GetFileName(Me.BlockLibrary)}.  Exception: {ex.Message}", vbOKOnly)
@@ -1725,8 +1680,6 @@ Public Class TaskUpdateBlocks
 
                         If SSDoc IsNot Nothing Then SSDoc.Close()
                     End If
-
-                    'Form_Main.WorkingFilesPath = IO.Path.GetDirectoryName(Me.BlockLibrary)
                 End If
 
             Case ControlNames.EditBlockList.ToString
