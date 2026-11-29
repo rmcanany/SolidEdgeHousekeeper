@@ -30,8 +30,8 @@ Public Class UtilsSEApp
         NoUpdateMRU As Boolean,
         ProcessDraftsInactive As Boolean)
 
-        FMain.TextBoxStatus.Text = "Starting Solid Edge..."
-        System.Windows.Forms.Application.DoEvents()
+        FMain.ShowStatusNow("Starting Solid Edge...")
+
         Dim NoCurrentSessionFound As Boolean = False
 
         Me.SEApp = Nothing  ' Don't carry a stale reference forward if a step below is skipped.
@@ -181,7 +181,8 @@ Public Class UtilsSEApp
 
         If Not UseCurrentSession Or SEAppNotResponsive Then
 
-            FMain.TextBoxStatus.Text = "Closing Solid Edge..."
+            FMain.ShowStatusNow("Closing Solid Edge...")
+
             If SEApp IsNot Nothing Then
 
                 Try

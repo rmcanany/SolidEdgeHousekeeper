@@ -178,7 +178,9 @@ Public Class UtilsTopLevelAssembly
             Dim tmpFiles = FileIO.FileSystem.GetFiles(Path, FileIO.SearchOption.SearchTopLevelOnly, Me.ValidExtensionWildcards.ToArray)
             For Each tmpFile As String In tmpFiles
                 If Not AllFilenames.Contains(tmpFile, StringComparer.OrdinalIgnoreCase) Then
-                    FMain.TextBoxStatus.Text = $"Getting files {IO.Path.GetFileName(tmpFile)}"
+                    FMain.StatusMessage = $"Getting files {IO.Path.GetFileName(tmpFile)}"
+                    FMain.DoEventsThrottled()
+
                     AllFilenames.Add(tmpFile)
                 End If
             Next
@@ -212,9 +214,9 @@ Public Class UtilsTopLevelAssembly
                     Continue For
                 End If
 
-                If CheckInterruptRequest() Then Return FileLinksContainer
+                FMain.StatusMessage = $"Getting links {IO.Path.GetFileName(Filename)}"
 
-                FMain.TextBoxStatus.Text = $"Getting links {IO.Path.GetFileName(Filename)}"
+                If CheckInterruptRequest() Then Return FileLinksContainer
 
                 Dim SSDoc As HCStructuredStorageDoc = Nothing
 
@@ -371,9 +373,9 @@ Public Class UtilsTopLevelAssembly
 
         For Each FileLinks As FileLinks In FileLinksContainer.GetItems
 
-            If CheckInterruptRequest() Then Return FileLinksContainer
+            FMain.StatusMessage = $"Contained by {IO.Path.GetFileName(FileLinks.Name)}"
 
-            FMain.TextBoxStatus.Text = $"Contained by {IO.Path.GetFileName(FileLinks.Name)}"
+            If CheckInterruptRequest() Then Return FileLinksContainer
 
             For Each ContainsFilename In FileLinks.Contains
                 Dim tmpFileLinks As FileLinks = FileLinksContainer.GetItem(ContainsFilename)
@@ -393,6 +395,8 @@ Public Class UtilsTopLevelAssembly
         FileLinksContainer As FileLinksContainer
         ) As FileLinksContainer
 
+        FMain.StatusMessage = $"Visit links {IO.Path.GetFileName(Filename)}"
+
         If CheckInterruptRequest() Then Return FileLinksContainer
 
         Dim FileLinks As FileLinks
@@ -400,9 +404,6 @@ Public Class UtilsTopLevelAssembly
         Dim LinkedFilename As String
         Dim ContainedByFilename As String
         Dim Extension As String
-
-        FMain.TextBoxStatus.Text = $"Visit links {IO.Path.GetFileName(Filename)}"
-        Windows.Forms.Application.DoEvents()
 
         FileLinks = FileLinksContainer.GetItem(Filename)
         If FileLinks IsNot Nothing Then
@@ -466,7 +467,7 @@ Public Class UtilsTopLevelAssembly
 
         ResetProblemFileLists()
 
-        FMain.TextBoxStatus.Text = $"Opening {System.IO.Path.GetFileName(TopLevelAssembly)}"
+        FMain.ShowStatusNow($"Opening {System.IO.Path.GetFileName(TopLevelAssembly)}")
 
         Dim Proceed As Boolean = True
 
@@ -571,7 +572,8 @@ Public Class UtilsTopLevelAssembly
         If Not AllLinkedFilenames.Contains(Filename) Then
             AllLinkedFilenames.Add(Filename)
 
-            UpdateStatus("Follow Links", Filename)
+            FMain.StatusMessage = $"Follow links {System.IO.Path.GetFileName(Filename)}"
+            FMain.DoEventsThrottled()
 
             ' In case of corrupted file or other problem
             Try
@@ -718,11 +720,11 @@ Public Class UtilsTopLevelAssembly
 
         Dim AllWhereUsedFileNames As New List(Of String)
 
-        UpdateStatus("Where Used", Filename)
-
         If TopLevelFolder = "" Then
             Return AllWhereUsedFileNames
         End If
+
+        FMain.StatusMessage = $"Where used {System.IO.Path.GetFileName(Filename)}"
 
         If CheckInterruptRequest() Then Return AllWhereUsedFileNames
 
@@ -911,23 +913,13 @@ Public Class UtilsTopLevelAssembly
         Return OutFolders
     End Function
 
-    Private Sub UpdateStatus(Description As String, Filename As String)
-        Dim msg As String
-
-        msg = System.IO.Path.GetFileName(Filename)
-        msg = $"{Description} {msg}"
-
-        FMain.TextBoxStatus.Text = msg
-    End Sub
-
     Private Function CheckInterruptRequest() As Boolean
         Dim tf As Boolean = False
 
-        System.Windows.Forms.Application.DoEvents()
+        FMain.DoEventsThrottled()
+
         If FMain.StopProcess Then
-            Dim s As String = "Processing stopped by user"
-            'If Not Me.ErrorLogger.ContainsMessage(s) Then Me.ErrorLogger.AddMessage(s)
-            FMain.TextBoxStatus.Text = s
+            FMain.StatusMessage = "Processing stopped by user"
             tf = True
         End If
 

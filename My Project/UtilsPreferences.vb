@@ -47,6 +47,7 @@ Public Class UtilsPreferences
         SkipProps.AddRange({"propertiesdata", "listofcolumns", "presets", "propertyfilters"})
         SkipProps.AddRange({"cliactive", "clipresetname", "clifilelistname"})
         SkipProps.AddRange({"hcdebuglogger", "savedexpressions"})
+        SkipProps.AddRange({"statusmessage"})
 
         If SavingPresets Then
             SkipProps.AddRange({"setemplatepath", "sepreferencespath", "sematerialspath", "workingfilespath"})

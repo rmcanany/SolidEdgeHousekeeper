@@ -32,10 +32,6 @@ Public Class UtilsPropertyFilters
 
         FilteredFiles = ProcessFiles(LocalFoundFiles)
 
-        'ReportMissingFiles()
-
-        'FMain.TextBoxStatus.Text = ""
-
         Return FilteredFiles
     End Function
 
@@ -92,7 +88,8 @@ Public Class UtilsPropertyFilters
             End If
 
             N += 1
-            FMain.TextBoxStatus.Text = $"{N}/{Tot} Property Filter {System.IO.Path.GetFileName(FoundFile)}"
+            FMain.StatusMessage = $"{N}/{Tot} Property Filter {System.IO.Path.GetFileName(FoundFile)}"
+            FMain.DoEventsThrottled()
 
             GotAMatch = ProcessFile(FoundFile)
             If GotAMatch Then
@@ -117,7 +114,7 @@ Public Class UtilsPropertyFilters
 
         Dim SSDoc As HCStructuredStorageDoc = Nothing
 
-        System.Windows.Forms.Application.DoEvents()
+        FMain.DoEventsThrottled()
         If FMain.StopProcess Then
             Return False
         End If

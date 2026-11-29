@@ -1063,6 +1063,33 @@ Public Class Form_Main
     Private fSEE As FormSolidEdgeExplorer
 
 
+    Public Property StatusMessage As String
+
+    Private WithEvents StatusTimer As Windows.Forms.Timer
+
+    Private _LastStatusShown As String
+
+    ' Limits how often long loops pump the message queue.
+    ' Call it as often as you like; it only calls DoEvents if DoEventsInterval ms have passed since the last time.
+    Private DoEventsStopwatch As Diagnostics.Stopwatch = Diagnostics.Stopwatch.StartNew
+    Private Const DoEventsInterval As Integer = 100 ' Milliseconds
+
+    Public Sub DoEventsThrottled()
+        If DoEventsStopwatch.ElapsedMilliseconds >= DoEventsInterval Then
+            System.Windows.Forms.Application.DoEvents()
+            DoEventsStopwatch.Restart()
+        End If
+    End Sub
+
+    Public Sub ShowStatusNow(Optional Message As String = Nothing)
+        If Message IsNot Nothing Then
+            Me.StatusMessage = Message
+        End If
+        _LastStatusShown = StatusMessage
+        TextBoxStatus.Text = StatusMessage
+        TextBoxStatus.Update()
+    End Sub
+
     'DESCRIPTION
     'Solid Edge Housekeeper
     'Robert McAnany 2020-2026
@@ -1456,7 +1483,7 @@ Public Class Form_Main
 
         ' ListOfColumnsJSON
         ' Updating directly to not trigger an uneeded file list update.
-        Me.TextBoxStatus.Text = "Updating JSON ListOfColumns"
+        ShowStatusNow("Updating JSON ListOfColumns")
 
         Dim tmpListOfColumnsJSON As New List(Of String)
 
@@ -1471,24 +1498,25 @@ Public Class Form_Main
 
 
         ' Other JSON
-        Me.TextBoxStatus.Text = "Updating JSON PresetsList"
+        ShowStatusNow("Updating JSON PresetsList")
         Me.Presets = Me.Presets  ' Triggers save of presets JSON
 
 
         ' Save settings
         Dim UP As New UtilsPreferences
-        Me.TextBoxStatus.Text = "Saving Form_Main settings"
+        ShowStatusNow("Saving Form_Main settings")
         UP.SaveFormMainSettings(Me, SavingPresets:=SavingPresets)  ' If SavingPresets Then Don't save form size or location
-        Me.TextBoxStatus.Text = "Saving tasks"
+        ShowStatusNow("Saving tasks")
         UP.SaveTaskList(Me.TaskList)
-        Me.TextBoxStatus.Text = "Saving presets"
+        ShowStatusNow("Saving presets")
         Me.Presets.Save()
-        Me.TextBoxStatus.Text = "Saving properties data"
+        ShowStatusNow("Saving properties data")
         Me.PropertiesData.Save()
-        Me.TextBoxStatus.Text = "Saving property filters"
+        ShowStatusNow("Saving property filters")
         Me.PropertyFilters.Save()
 
-        Me.TextBoxStatus.Text = ""
+        Me.StatusMessage = ""
+        DoEventsThrottled()
 
     End Sub
 
@@ -1582,6 +1610,7 @@ Public Class Form_Main
 
             ' Shut down
             Try
+                Me.StatusTimer.Stop()
                 End
             Catch ex As Exception
             End Try
@@ -1598,6 +1627,7 @@ Public Class Form_Main
 
         ' Shut down
         Try
+            Me.StatusTimer.Stop()
             End '########## <------- This throws an error if some ListView groups are collapsed 'F.Arfilli
         Catch ex As Exception
         End Try
@@ -1682,6 +1712,10 @@ Public Class Form_Main
     ' FORM LOAD
 
     Private Sub Form1_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Me.StatusTimer = New Windows.Forms.Timer
+        Me.StatusTimer.Interval = DoEventsInterval
+        Me.StatusTimer.Start()
+
         Startup(SavingPresets:=False)
     End Sub
 
@@ -2292,7 +2326,7 @@ Public Class Form_Main
         Windows.Forms.Application.DoEvents()
 
         If My.Computer.Keyboard.ShiftKeyDown Then
-            Me.TextBoxStatus.Text = "Updating properties..."
+            ShowStatusNow("Updating properties...")
             UFL.UpdatePropertiesColumns()
         Else
             Dim Proceed As Boolean = True
@@ -2302,7 +2336,7 @@ Public Class Form_Main
             End If
 
             If Proceed Then
-                Me.TextBoxStatus.Text = "Updating list..."
+                ShowStatusNow("Updating list...")
                 ButtonProcess.Text = "Process"
                 UFL.New_UpdateFileList()
             End If
@@ -2316,10 +2350,10 @@ Public Class Form_Main
         End If
 
         If Not Me.StopProcess Then
-            Me.TextBoxStatus.Text = $"Found {ListViewFiles.Items.Count} files in {ElapsedTimeText}"
+            Me.StatusMessage = $"Found {ListViewFiles.Items.Count} files in {ElapsedTimeText}"
             Me.ListViewFilesOutOfDate = False
         Else
-            Me.TextBoxStatus.Text = $"Processing stopped by user"
+            Me.StatusMessage = $"Processing stopped by user"
             Me.ListViewFilesOutOfDate = True
         End If
 
@@ -4462,6 +4496,12 @@ Public Class Form_Main
         Me.ListViewFilesOutOfDate = True
     End Sub
 
+    Private Sub StatusTimer_Tick(sender As Object, e As EventArgs) Handles StatusTimer.Tick
+        If Not _LastStatusShown = Me.StatusMessage Then
+            _LastStatusShown = Me.StatusMessage
+            TextBoxStatus.Text = Me.StatusMessage
+        End If
+    End Sub
 
 
 

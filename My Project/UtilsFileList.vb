@@ -31,14 +31,8 @@ Public Class UtilsFileList
         Dim GroupTags As New List(Of String)
         Dim BareTopLevelAssembly As Boolean = False
 
-        Dim ElapsedTime As Double
-        Dim ElapsedTimeText As String
-
-        Dim StartTime As DateTime = Now
-
         Dim ActiveExtensions As List(Of String) = GetActiveExtensions()
 
-        FMain.TextBoxStatus.Text = "Updating list..."
         FMain.LabelTimeRemaining.Text = ""
         System.Windows.Forms.Application.DoEvents()
 
@@ -46,7 +40,7 @@ Public Class UtilsFileList
 
         If Not CheckStartConditions(BareTopLevelAssembly) Then
             FMain.Cursor = Cursors.Default
-            FMain.TextBoxStatus.Text = ""
+            FMain.ShowStatusNow("")
 
             Exit Sub
         End If
@@ -131,25 +125,7 @@ Public Class UtilsFileList
             End If
         End If
 
-        FMain.Cursor = Cursors.Default
-
-        ElapsedTime = Now.Subtract(StartTime).TotalMinutes
-        If ElapsedTime < 60 Then
-            ElapsedTimeText = $"in {ElapsedTime.ToString("0.0")} min."
-        Else
-            ElapsedTimeText = $"in {(ElapsedTime / 60).ToString("0.0")} hr."
-        End If
-
-        Dim filecount As Integer = ListViewFiles.Items.Count
-
-        If Not FMain.StopProcess Then FMain.TextBoxStatus.Text = $"{filecount} files found in {ElapsedTimeText}"
-
         If Me.ErrorLogger.HasErrors Then ErrorLogger.ReportErrors(UseMessageBox:=False)
-
-        ' This should happen in the caller
-        'FMain.StopProcess = False
-        'FMain.ButtonCancel.Text = "Cancel"
-
 
     End Sub
 
@@ -362,8 +338,7 @@ Public Class UtilsFileList
 
         Dim tmpFoundFiles As IReadOnlyCollection(Of String) = Nothing
 
-        FMain.TextBoxStatus.Text = $"Processing folder '{System.IO.Path.GetFileName(Source.Name)}'"
-        System.Windows.Forms.Application.DoEvents()
+        FMain.ShowStatusNow($"Processing folder '{System.IO.Path.GetFileName(Source.Name)}'")
 
         If FileIO.FileSystem.DirectoryExists(Source.Name) Then
             Try
@@ -390,8 +365,7 @@ Public Class UtilsFileList
 
         Dim myFoundFiles As New List(Of String)
 
-        FMain.TextBoxStatus.Text = $"Processing folders '{System.IO.Path.GetFileName(Source.Name)}'"
-        System.Windows.Forms.Application.DoEvents()
+        FMain.ShowStatusNow($"Processing folders '{System.IO.Path.GetFileName(Source.Name)}'")
 
         If FileIO.FileSystem.DirectoryExists(Source.Name) Then
 
@@ -469,8 +443,7 @@ Public Class UtilsFileList
         Dim tmpFoundFiles As New List(Of String)
 
         Dim ListName As String = System.IO.Path.GetFileName(Source.Name)
-        FMain.TextBoxStatus.Text = $"Processing list '{ListName}'"
-        System.Windows.Forms.Application.DoEvents()
+        FMain.ShowStatusNow($"Processing list '{ListName}'")
 
         If FileIO.FileSystem.FileExists(Source.Name) Then
 
@@ -510,8 +483,7 @@ Public Class UtilsFileList
 
         Dim tmpFoundFiles As New List(Of String)
 
-        FMain.TextBoxStatus.Text = $"Processing excel '{System.IO.Path.GetFileName(Source.Name)}'"
-        System.Windows.Forms.Application.DoEvents()
+        FMain.ShowStatusNow($"Processing excel '{System.IO.Path.GetFileName(Source.Name)}'")
 
         If FileIO.FileSystem.FileExists(Source.Name) Then
             Dim UC As New UtilsCommon
@@ -580,7 +552,6 @@ Public Class UtilsFileList
         Dim FoundFilesList As New List(Of String)
         Dim Filename As String
 
-        'Dim FileExtension As String = FileWildcard.Replace("*", "")
         Dim FileExtension As String = ""
 
         Select Case FileWildcard
@@ -589,8 +560,6 @@ Public Class UtilsFileList
             Case "*.*"
                 FileExtension = FileWildcard
         End Select
-
-        'FMain.TextBoxStatus.Text = "Getting files..."
 
         If ListViewFiles.SelectedItems.Count > 0 Then
             For i As Integer = 0 To ListViewFiles.SelectedItems.Count - 1
@@ -731,8 +700,7 @@ Public Class UtilsFileList
         SubLogger As Logger
         ) As IReadOnlyCollection(Of String)
 
-        FMain.TextBoxStatus.Text = $"Processing top level assembly '{System.IO.Path.GetFileName(Source.Name)}'"
-        System.Windows.Forms.Application.DoEvents()
+        FMain.ShowStatusNow($"Processing top level assembly '{System.IO.Path.GetFileName(Source.Name)}'")
 
         Dim FoundFiles As IReadOnlyCollection(Of String) = Nothing
 
@@ -755,7 +723,7 @@ Public Class UtilsFileList
             If FMain.TLABottomUp Then
                 Dim UTLA As New UtilsTopLevelAssembly(FMain, SubLogger)
 
-                FMain.TextBoxStatus.Text = "Finding all linked files.  This may take some time."
+                FMain.StatusMessage = "Finding all linked files.  This may take some time."
 
                 tmpFoundFiles.AddRange(UTLA.GetLinksBottomUp(tmpFolders,
                                                            Source.SubItems.Item(1).Text,
@@ -772,13 +740,13 @@ Public Class UtilsFileList
 
             FoundFiles = CType(tmpFoundFiles, IReadOnlyCollection(Of String))
 
-            FMain.TextBoxStatus.Text = ""
+            FMain.StatusMessage = ""
 
         Else
 
             Dim UTLA As New UtilsTopLevelAssembly(FMain, SubLogger)
 
-            FMain.TextBoxStatus.Text = "Finding all linked files.  This may take some time."
+            FMain.StatusMessage = "Finding all linked files.  This may take some time."
 
             Dim tmpFoundFiles As New List(Of String)
             Dim tmpFolders As New List(Of String)
@@ -793,8 +761,6 @@ Public Class UtilsFileList
                                                            FMain.TLAReportUnrelatedFiles))
 
             FoundFiles = CType(tmpFoundFiles, IReadOnlyCollection(Of String))
-
-            'FMain.TextBoxStatus.Text = ""
 
         End If
 
@@ -817,10 +783,8 @@ Public Class UtilsFileList
         For Each FilePath In FoundFiles
             Filename = System.IO.Path.GetFileName(FilePath)
 
-            If Count Mod 100 = 0 Then
-                FMain.TextBoxStatus.Text = $"Wildcard Search {Filename}"
-                System.Windows.Forms.Application.DoEvents()
-            End If
+            FMain.StatusMessage = $"Wildcard Search {Filename}"
+            FMain.DoEventsThrottled()
 
             If Filename.ToLower Like WildcardString.ToLower Then
                 tmpFoundFiles.Add(FilePath)
@@ -862,8 +826,8 @@ Public Class UtilsFileList
                 MissingFiles.Add(Filename)
                 Continue For
             End If
-            FMain.TextBoxStatus.Text = $"{N}/{Tot} Dependency Sort {IO.Path.GetFileName(Filename)}"
-            System.Windows.Forms.Application.DoEvents()
+            FMain.StatusMessage = $"{N}/{Tot} Dependency Sort {IO.Path.GetFileName(Filename)}"
+            FMain.DoEventsThrottled()
 
             Dim SSDoc As HCStructuredStorageDoc = Nothing
             Try
@@ -1031,7 +995,9 @@ Public Class UtilsFileList
             End If
 
             For Each Filename In LinkDict.Keys
-                FMain.TextBoxStatus.Text = IO.Path.GetFileName(Filename)
+                FMain.StatusMessage = IO.Path.GetFileName(Filename)
+                FMain.DoEventsThrottled()
+
                 If LinkDict(Filename).Count = 0 Then
                     Outlist.Add(Filename)
                     OutHashset.Add(Filename)
@@ -1268,14 +1234,12 @@ Public Class UtilsFileList
 
         For Each FoundFile In FoundFiles
 
-            If NumProcessed Mod 100 = 0 Then
-                FMain.TextBoxStatus.Text = $"Updating List {System.IO.Path.GetFileName(FoundFile)}"
-                System.Windows.Forms.Application.DoEvents()
-                If CheckInterruptRequest() Then
-                    ListViewFiles.Items.Clear()
-                    ListViewFiles.EndUpdate()
-                    Exit Sub
-                End If
+            FMain.StatusMessage = $"Updating List {System.IO.Path.GetFileName(FoundFile)}"
+
+            If CheckInterruptRequest() Then
+                ListViewFiles.Items.Clear()
+                ListViewFiles.EndUpdate()
+                Exit Sub
             End If
 
             Dim tmpFinfo As IO.FileInfo = Nothing
@@ -1337,7 +1301,7 @@ Public Class UtilsFileList
 
         ListViewFiles.EndUpdate()
 
-        FMain.TextBoxStatus.Text = ""
+        FMain.StatusMessage = ""
     End Sub
 
 
@@ -1455,7 +1419,7 @@ Public Class UtilsFileList
                             End If
 
                         Next
-                        Application.DoEvents()
+                        FMain.DoEventsThrottled()
 
                     Catch ex As Exception
 
@@ -1518,10 +1482,9 @@ Public Class UtilsFileList
                     UpdateLVItem2(Results, ListViewFilesLUT)
 
                     NumDone += 1
-                    FMain.TextBoxStatus.Text = $"Getting properties {NumDone} of {ListViewFilesLUT.Count}"
-                    System.Windows.Forms.Application.DoEvents()
+                    FMain.StatusMessage = $"Getting properties {NumDone} of {ListViewFilesLUT.Count}"
+
                     If CheckInterruptRequest() Then
-                        'ListViewFiles.EndUpdate()
                         Exit For
                     End If
                 Next
@@ -1698,8 +1661,8 @@ Public Class UtilsFileList
                     NumDone += 1
                 Loop
 
-                FMain.TextBoxStatus.Text = $"Getting properties {NumDone} of {ListViewFilesLUT.Count}"
-                System.Windows.Forms.Application.DoEvents()
+                FMain.StatusMessage = $"Getting properties {NumDone} of {ListViewFilesLUT.Count}"
+
                 If CheckInterruptRequest() Then
                     CancellationTokenSource.Cancel()
                 End If
@@ -1764,9 +1727,10 @@ Public Class UtilsFileList
     Private Function CheckInterruptRequest() As Boolean
         Dim tf As Boolean = False
 
-        System.Windows.Forms.Application.DoEvents()
+        FMain.DoEventsThrottled()
+
         If FMain.StopProcess Then
-            FMain.TextBoxStatus.Text = "Processing stopped by user"
+            FMain.StatusMessage = "Processing stopped by user"
             tf = True
         End If
 

@@ -101,9 +101,9 @@ Public Class UtilsExecute
 
         If FMain.StopProcess Then
             If TotalAborts > TotalAbortsMaximum Then
-                FMain.TextBoxStatus.Text = "The number of file processing errors exceeded maximum.  Stopping."
+                FMain.StatusMessage = "The number of file processing errors exceeded maximum.  Stopping."
             Else
-                FMain.TextBoxStatus.Text = "Processing halted by user."
+                FMain.StatusMessage = "Processing halted by user."
             End If
         Else
             ElapsedTime = Now.Subtract(StartTime).TotalMinutes
@@ -113,7 +113,7 @@ Public Class UtilsExecute
                 ElapsedTimeText = $"in {(ElapsedTime / 60).ToString("0.0")} hr."
             End If
 
-            FMain.TextBoxStatus.Text = $"Finished processing {FilesToProcessTotal} files {ElapsedTimeText}"
+            FMain.StatusMessage = $"Finished processing {FilesToProcessTotal} files {ElapsedTimeText}"
         End If
 
         FMain.LabelTimeRemaining.Text = ""
@@ -129,15 +129,11 @@ Public Class UtilsExecute
                 Me.ErrorLogger.ReportErrors(UseMessageBox:=False)
             End If
 
-            'Me.ErrorLogger.ReportErrors(UseMessageBox:=False)
-
         Else
-            FMain.TextBoxStatus.Text = FMain.TextBoxStatus.Text + "  All checks passed."
+            FMain.StatusMessage = $"{FMain.StatusMessage} All checks passed."
         End If
 
         FMain.Cursor = Cursors.Default
-
-        'MsgBox($"MaxEdgePeakMemorySize {Me.MaxEdgeProcessMemoryUsage}")
 
     End Sub
 
@@ -164,14 +160,9 @@ Public Class UtilsExecute
             If Not FMain.ForceCloseDesignManager Then
                 StartLogger.AddMessage("Close Design Manager")
             Else
-                FMain.TextBoxStatus.Text = "Closing Design Manager..."
-                System.Windows.Forms.Application.DoEvents()
+                FMain.ShowStatusNow("Closing Design Manager...")
 
                 If Not Me.USEA.DMForceClose() Then
-                    'FMain.TextBoxStatus.Text = "Unable to close Design Manager automatically.  Please close manually."
-                    'MsgBox(FMain.TextBoxStatus.Text, MsgBoxStyle.Exclamation Or MsgBoxStyle.OkOnly)
-                    'FMain.Cursor = Cursors.Default
-                    'Exit Sub
                     StartLogger.AddMessage("Unable to close Design Manager automatically.  Please close manually.")
                 End If
             End If
@@ -194,8 +185,8 @@ Public Class UtilsExecute
             For Each Filename As ListViewItem In FMain.ListViewFiles.Items
 
                 '########## can be unified in a sub
-                FMain.TextBoxStatus.Text = $"Checking file integrity: {IO.Path.GetFileName(Filename.Name)}"
-                Application.DoEvents()
+                FMain.StatusMessage = $"Checking file integrity: {IO.Path.GetFileName(Filename.Name)}"
+                FMain.DoEventsThrottled()
 
                 If Filename.Group.Name <> "Excluded" And Filename.ForeColor <> Color.Red Then
 
@@ -217,8 +208,8 @@ Public Class UtilsExecute
             For Each Filename As ListViewItem In FMain.ListViewFiles.SelectedItems
 
                 '########## can be unified in a sub
-                FMain.TextBoxStatus.Text = $"Checking file integrity: {IO.Path.GetFileName(Filename.Name)}"
-                Application.DoEvents()
+                FMain.StatusMessage = $"Checking file integrity: {IO.Path.GetFileName(Filename.Name)}"
+                FMain.DoEventsThrottled()
 
                 If Filename.Group.Name <> "Excluded" And Filename.ForeColor <> Color.Red Then
 
@@ -370,7 +361,7 @@ Public Class UtilsExecute
             StartLogger.AddMessage("Housekeeper is already running")
         End If
 
-        FMain.TextBoxStatus.Text = ""
+        FMain.StatusMessage = ""
 
         If StartLogger.HasErrors Then Proceed = False
 
@@ -422,7 +413,6 @@ Public Class UtilsExecute
 
         Dim FilesToProcess As List(Of String)
         Dim FileToProcess As String
-        Dim msg As String
 
         Dim UFL As New UtilsFileList(FMain)
 
@@ -460,14 +450,14 @@ Public Class UtilsExecute
 
             End If
 
-            System.Windows.Forms.Application.DoEvents()
+            FMain.DoEventsThrottled()
+
             If FMain.StopProcess Then
-                FMain.TextBoxStatus.Text = "Processing aborted"
+                FMain.StatusMessage = "Processing aborted"
                 Exit Sub
             End If
 
-            msg = $"{FilesToProcessCompleted + 1}/{FilesToProcessTotal} {System.IO.Path.GetFileName(FileToProcess)}"
-            FMain.TextBoxStatus.Text = msg
+            FMain.ShowStatusNow($"{FilesToProcessCompleted + 1}/{FilesToProcessTotal} {System.IO.Path.GetFileName(FileToProcess)}")
 
             Dim tmpFiletype As String = ""
 
