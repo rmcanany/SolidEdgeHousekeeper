@@ -280,7 +280,7 @@ Public Class UtilsFileList
 
         Dim FoundFiles As IReadOnlyCollection(Of String) = Nothing
 
-        FMain.ListViewFilesOutOfDate = False
+        'FMain.ListViewFilesOutOfDate = False
 
         Dim ActiveExtensions As List(Of String) = GetActiveExtensions()
 

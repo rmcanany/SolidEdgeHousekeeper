@@ -34,12 +34,12 @@ Public Class Form_Main
         End Get
         Set(value As Boolean)
             _ListViewFilesOutOfDate = value
-            If Me.IsHandleCreated And Not RunningStartup Then
+            If Me.IsHandleCreated Then
 
                 If ListViewFilesOutOfDate Then
                     BT_Update.BackColor = Color.Orange
 
-                    If Me.RemindFilelistUpdate Then
+                    If Me.RemindFilelistUpdate And Not RunningStartup Then
                         Dim s As String = $"The file list is out of date.{vbCrLf}"
                         s = $"{s}When you are done with setup, press the orange Update button to populate the list.{vbCrLf}{vbCrLf}"
                         s = $"{s}(Disable this message on the Configuration Tab -- General Page){vbCrLf}"
@@ -2268,7 +2268,7 @@ Public Class Form_Main
         'DragDropCache.Clear()
         'DragDropCacheExcluded.Clear()
 
-        'ListViewFilesOutOfDate = True
+        ListViewFilesOutOfDate = False
 
         ButtonProcess.Text = "Process"
 
@@ -2317,6 +2317,7 @@ Public Class Form_Main
 
         If Not Me.StopProcess Then
             Me.TextBoxStatus.Text = $"Found {ListViewFiles.Items.Count} files in {ElapsedTimeText}"
+            Me.ListViewFilesOutOfDate = False
         Else
             Me.TextBoxStatus.Text = $"Processing stopped by user"
             Me.ListViewFilesOutOfDate = True
@@ -4458,6 +4459,7 @@ Public Class Form_Main
 
     Private Sub CheckBoxMoveMissingToExcluded_CheckedChanged(sender As Object, e As EventArgs) Handles CheckBoxMoveMissingToExcluded.CheckedChanged
         Me.MoveMissingToExcluded = CheckBoxMoveMissingToExcluded.Checked
+        Me.ListViewFilesOutOfDate = True
     End Sub
 
 
