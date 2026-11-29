@@ -36,7 +36,11 @@ Public Class UtilsFileList
         FMain.LabelTimeRemaining.Text = ""
         System.Windows.Forms.Application.DoEvents()
 
+        If ListViewFiles.Items.Count > 1000 Then FMain.ShowStatusNow($"Clearing {ListViewFiles.Items.Count} files from the list...")
+
+        ListViewFiles.BeginUpdate()
         ListViewFiles.Items.Clear()
+        ListViewFiles.EndUpdate()
 
         If Not CheckStartConditions(BareTopLevelAssembly) Then
             FMain.Cursor = Cursors.Default
