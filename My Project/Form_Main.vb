@@ -3784,6 +3784,34 @@ Public Class Form_Main
 
     Private Sub ListViewFiles_ColumnClick(sender As Object, e As ColumnClickEventArgs) Handles ListViewFiles.ColumnClick
 
+        If (ModifierKeys And Keys.Control) = Keys.Control Then
+            ListViewFiles.ListViewItemSorter = Nothing
+            lvwColumnSorter = Nothing
+
+            For i = 0 To ListViewFiles.Columns.Count - 1
+                ListViewFiles.Columns(i).ImageKey = ""
+                ListViewFiles.Columns(i).TextAlign = HorizontalAlignment.Left
+            Next
+
+            Dim SortName As String = ""
+            If Me.SortNone Then
+                SortName = "None"
+            ElseIf Me.SortAlphabetical Then
+                SortName = "Alphabetical"
+            ElseIf Me.SortDependency Then
+                SortName = "Dependency"
+            ElseIf Me.SortRandomSample Then
+                SortName = "Random sample"
+            End If
+            If Not SortName = "" Then
+                StatusMessage = $"Column sorting disabled.  Update the list to restore the initial '{SortName}' order if needed."
+            Else
+                StatusMessage = $"Column sorting disabled"
+            End If
+
+            Exit Sub
+        End If
+
         If IsNothing(lvwColumnSorter) Then
             lvwColumnSorter = New ListViewColumnSorter()
             ListViewFiles.ListViewItemSorter = lvwColumnSorter
@@ -3812,7 +3840,7 @@ Public Class Form_Main
 
         ' Perform the sort with these new sort options.
         ListViewFiles.Sort()
-
+        StatusMessage = $"Sorted by {ListViewFiles.Columns(e.Column).Text}. Ctrl-click a header to clear the sort."
     End Sub
 
     Private Sub ListViewFiles_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ListViewFiles.SelectedIndexChanged

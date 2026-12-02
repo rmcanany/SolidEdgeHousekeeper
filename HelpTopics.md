@@ -315,7 +315,7 @@ To show your own properties on the list, click `Add`.  The following dialog appe
 
 By default, it only shows properties you added to your Favorites.  Click `Show All Props` to see the rest.  Note, before you can use properties, they must first be read from your templates.  See the [<ins>**Templates Page**</ins>](#templates-page) for details.
 
-You can sort the list by column.  Click the column header to sort.  Click it again to reverse the order.  The column header indicates the sort state.
+You can sort the list by column.  Click a column header to do so.  Click it again to reverse the order.  The column header indicates the sort state.  To disable, Ctrl-click any column header.  If needed, Update the list to restore the initial order.
 
 As noted above, you can update the files' property display without updating the file list.  Use `Shift-Update` to do so.
 

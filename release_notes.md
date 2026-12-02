@@ -55,6 +55,7 @@ See the [<ins>**Check Filename Help Topic**</ins>](https://github.com/rmcanany/S
 - Fixed an issue where an empty `Property Favorites` list was not allowed for `Edit Properties` or `Property Filters`.
 - Updated the [<ins>**Tips and Tricks Guide**</ins>](https://github.com/rmcanany/SolidEdgeHousekeeper/blob/master/TipsAndTricks.md) with some new user-reported use cases.
 - Made several performance and reliability improvements to multiple parts of the program.  (Thank you **@Claude!**)
+- Added a way to clear column sorting on the file list. Ctrl-click any column header.
 
 ## V2026.3
 
