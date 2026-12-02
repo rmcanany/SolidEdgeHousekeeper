@@ -127,8 +127,6 @@ Public Class FormBlockLibraryBlockNames
 
         Me.Cursor = Cursors.WaitCursor
 
-        Dim NewWay As Boolean = True
-
         If Not Me.StructuredStorageEdit Then
             OleMessageFilter.Register()
 

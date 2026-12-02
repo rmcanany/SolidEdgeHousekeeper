@@ -170,95 +170,20 @@ Public Class TaskEditProperties
 
         OleMessageFilter.Register()
 
-        Dim NewWay As Boolean = True
+        Dim Proceed As Boolean = True
 
-        If NewWay Then
+        Proceed = InitiateEdit2(SEApp, SEDoc, Nothing)
 
-            Dim Proceed As Boolean = True
-
-            Proceed = InitiateEdit2(SEApp, SEDoc, Nothing)
-
-            If Proceed Then
-                If SEDoc.ReadOnly Then
-                    TaskLogger.AddMessage("Cannot save document marked 'Read Only'")
-                Else
-                    SEDoc.Save()
-                    SEApp.DoIdle()
-                End If
+        If Proceed Then
+            If SEDoc.ReadOnly Then
+                TaskLogger.AddMessage("Cannot save document marked 'Read Only'")
             Else
-                Dim s As String = "Errors encountered.  No changes made."
-                If Not TaskLogger.ContainsMessage(s) Then TaskLogger.AddMessage(s)
+                SEDoc.Save()
+                SEApp.DoIdle()
             End If
-
         Else
-            ' Convert glob to regex 
-            ' https://stackoverflow.com/questions/74683013/regex-to-glob-and-vice-versa-conversion
-            ' https://stackoverflow.com/questions/11276909/how-to-convert-between-a-glob-pattern-and-a-regexp-pattern-in-ruby
-            ' https://learn.microsoft.com/en-us/dotnet/visual-basic/language-reference/operators/like-operator
-
-
-            Dim PropertySets As SolidEdgeFramework.PropertySets = Nothing
-            Dim Properties As SolidEdgeFramework.Properties = Nothing
-            Dim Prop As SolidEdgeFramework.Property = Nothing
-
-            Dim PropertySetName As String = ""
-            Dim PropertyName As String = ""
-            Dim FindString As String = ""
-            Dim ReplaceString As String = ""
-            Dim FindSearchType As String = ""
-            Dim ReplaceSearchType As String = ""
-
-            Dim PropertyFound As Boolean = False
-
-            Dim Proceed As Boolean = True
-
-            Dim UC As New UtilsCommon
-
-            Dim DocType As String = UC.GetDocType(SEDoc)
-
-            Dim tmpAsmDoc As SolidEdgeAssembly.AssemblyDocument = Nothing
-
-            Dim PropertiesToEditDict As Dictionary(Of String, Dictionary(Of String, String))
-            PropertiesToEditDict = GetPropertiesToEditDict()
-            If PropertiesToEditDict Is Nothing Then Proceed = False
-
-            If Not TaskLogger.HasErrors Then
-
-                Dim IsFOA As Boolean = False
-                If DocType = "asm" Then
-                    tmpAsmDoc = CType(SEDoc, SolidEdgeAssembly.AssemblyDocument)
-                    IsFOA = tmpAsmDoc.IsFileFamilyByDocument
-                End If
-
-                If (DocType = "asm") And (IsFOA) Then
-                    Dim Members As SolidEdgeAssembly.AssemblyFamilyMembers = tmpAsmDoc.AssemblyFamilyMembers
-                    If Not Members.GlobalEditMode Then
-                        TaskLogger.AddMessage("Cannot process FOA with 'Apply edits to all members' disabled")
-                    Else
-                        For Each Member As SolidEdgeAssembly.AssemblyFamilyMember In Members
-                            Members.ActivateMember(Member.MemberName)
-                            SEApp.DoIdle()
-                            DoFindReplace(SEApp, CType(tmpAsmDoc, SolidEdgeFramework.SolidEdgeDocument), PropertiesToEditDict)
-                        Next
-                    End If
-                Else
-                    DoFindReplace(SEApp, SEDoc, PropertiesToEditDict)
-                End If
-
-            End If
-
-            If Not TaskLogger.HasErrors Then
-                If SEDoc.ReadOnly Then
-                    TaskLogger.AddMessage("Cannot save document marked 'Read Only'")
-                Else
-                    SEDoc.Save()
-                    SEApp.DoIdle()
-                End If
-            Else
-                Dim s As String = "Errors encountered.  No changes made."
-                If Not TaskLogger.ContainsMessage(s) Then TaskLogger.AddMessage(s)
-
-            End If
+            Dim s As String = "Errors encountered.  No changes made."
+            If Not TaskLogger.ContainsMessage(s) Then TaskLogger.AddMessage(s)
         End If
 
     End Sub
@@ -268,166 +193,40 @@ Public Class TaskEditProperties
         ' Structured Storage
         ' https://github.com/ironfede/openmcdf
 
-        Dim NewWay As Boolean = True
+        Dim Proceed As Boolean = True
 
-        If NewWay Then
+        Dim SSDoc As HCStructuredStorageDoc = Nothing
 
-            Dim Proceed As Boolean = True
-
-            Dim SSDoc As HCStructuredStorageDoc = Nothing
-
-            Try
-                SSDoc = New HCStructuredStorageDoc(FullName, _OpenReadWrite:=True)
-                If SSDoc.IsFOA Then
-                    Proceed = False
-                    TaskLogger.AddMessage("FOA processing outside of SE not currently implemented")
-                Else
-                    SSDoc.ReadProperties(Me.PropertiesData)
-                    SSDoc.ReadLinks(Me.LinkManagementOrder)
-                End If
-            Catch ex As Exception
-                If SSDoc IsNot Nothing Then SSDoc.Close()
-                Proceed = False
-                TaskLogger.AddMessage(ex.Message)
-            End Try
-
-            'If Proceed And SSDoc.IsFOA Then
-            '    Proceed = False
-            '    TaskLogger.AddMessage("FOA processing outside of SE not currently implemented")
-            'End If
-
-            If Proceed Then
-                Proceed = InitiateEdit2(Nothing, Nothing, SSDoc)
-            End If
-
-            If Proceed Then
-                If SSDoc IsNot Nothing Then
-                    SSDoc.Save()
-                End If
-            Else
-                Dim s As String = "Errors encountered.  No changes made."
-                If Not TaskLogger.ContainsMessage(s) Then TaskLogger.AddMessage(s)
-            End If
-
-            If SSDoc IsNot Nothing Then SSDoc.Close()
-
-        Else
-            Dim PropertySetName As String = ""
-            Dim PropertyName As String = ""
-            Dim FindString As String = ""
-            Dim ReplaceString As String = ""
-            Dim FindSearchType As String = ""
-            Dim ReplaceSearchType As String = ""
-
-            Dim PropertyNameEnglish As String
-
-            Dim AutoAdd As Boolean
-
-            Dim PropertyFound As Boolean = False
-
-            Dim Proceed As Boolean = True
-            Dim s As String
-            Dim tf As Boolean
-
-            Dim RowIndexString As String
-
-            Dim UC As New UtilsCommon
-
-            Dim PropertiesToEditDict As Dictionary(Of String, Dictionary(Of String, String))
-            PropertiesToEditDict = GetPropertiesToEditDict()
-            If PropertiesToEditDict Is Nothing Then Proceed = False
-
-            Dim SSDoc As HCStructuredStorageDoc = Nothing
-
-            Try
-                SSDoc = New HCStructuredStorageDoc(FullName, _OpenReadWrite:=True)
-            Catch ex As Exception
-                If SSDoc IsNot Nothing Then SSDoc.Close()
-                Proceed = False
-                TaskLogger.AddMessage(ex.Message)
-            End Try
-
-            If Proceed And SSDoc.IsFOA Then
+        Try
+            SSDoc = New HCStructuredStorageDoc(FullName, _OpenReadWrite:=True)
+            If SSDoc.IsFOA Then
                 Proceed = False
                 TaskLogger.AddMessage("FOA processing outside of SE not currently implemented")
-            End If
-
-            If Proceed Then
+            Else
                 SSDoc.ReadProperties(Me.PropertiesData)
                 SSDoc.ReadLinks(Me.LinkManagementOrder)
-
-                For Each RowIndexString In PropertiesToEditDict.Keys
-
-                    ' The loop continues even in case of error.
-                    ' The resulting error message is more complete that way.
-
-                    ' ####################### Get parameters #######################
-
-                    PropertyName = PropertiesToEditDict(RowIndexString)("PropertyName")
-                    PropertySetName = PropertiesToEditDict(RowIndexString)("PropertySet")
-                    FindSearchType = PropertiesToEditDict(RowIndexString)("FindSearch")
-                    FindString = PropertiesToEditDict(RowIndexString)("FindString")
-                    ReplaceSearchType = PropertiesToEditDict(RowIndexString)("ReplaceSearch")
-                    ReplaceString = PropertiesToEditDict(RowIndexString)("ReplaceString")
-
-                    Dim tmpPropertyData As PropertyData = Me.PropertiesData.GetPropertyData(PropertyName)
-                    If tmpPropertyData Is Nothing Then
-                        Proceed = False
-                        TaskLogger.AddMessage($"Property '{PropertyName}' not recognized")
-                    End If
-
-                    AutoAdd = (Me.AutoAddMissingProperty) And (PropertySetName.ToLower = "custom")
-
-                    ' ####################### Do formula substitution #######################
-
-                    If Proceed Then
-                        DoFormulaSubstitution(SSDoc, PropertyName, ReplaceSearchType, FindString, ReplaceString)
-                        If TaskLogger.HasErrors Then Proceed = False
-                    End If
-
-                    PropertyNameEnglish = tmpPropertyData.EnglishName
-
-                    ' ####################### Check for existence of property #######################
-                    ' Not an error if AutoAdd = TRUE
-
-                    If Proceed Then
-                        tf = AutoAdd Or FindSearchType = "X" Or SSDoc.ExistsProp(PropertySetName, PropertyNameEnglish)
-                        If Not tf Then
-                            Proceed = False
-                            If PropertyName = PropertyNameEnglish Then
-                                s = $"Property '{PropertyName}' not found or not recognized."
-                            Else
-                                s = $"Property '{PropertyName}({PropertyNameEnglish})' not found or not recognized."
-                            End If
-                            If Not TaskLogger.ContainsMessage(s) Then TaskLogger.AddMessage(s)
-                        End If
-
-                    End If
-
-                    ' ####################### Delete or do the replacement #######################
-
-                    If Proceed Then
-                        DoReplacement(SSDoc, PropertySetName, PropertyName, PropertyNameEnglish,
-                        FindSearchType, FindString, ReplaceSearchType, ReplaceString)
-
-                        If TaskLogger.HasErrors Then Proceed = False
-
-                    End If
-                Next
-
             End If
+        Catch ex As Exception
+            If SSDoc IsNot Nothing Then SSDoc.Close()
+            Proceed = False
+            TaskLogger.AddMessage(ex.Message)
+        End Try
 
-            If Not TaskLogger.HasErrors Then
-                If SSDoc IsNot Nothing Then
-                    SSDoc.Save()
-                    SSDoc.Close()
-                End If
-            Else
-                s = "Errors encountered.  No changes made."
-                If Not TaskLogger.ContainsMessage(s) Then TaskLogger.AddMessage(s)
-            End If
-
+        If Proceed Then
+            Proceed = InitiateEdit2(Nothing, Nothing, SSDoc)
         End If
+
+        If Proceed Then
+            If SSDoc IsNot Nothing Then
+                SSDoc.Save()
+            End If
+        Else
+            Dim s As String = "Errors encountered.  No changes made."
+            If Not TaskLogger.ContainsMessage(s) Then TaskLogger.AddMessage(s)
+        End If
+
+        If SSDoc IsNot Nothing Then SSDoc.Close()
+
     End Sub
 
 
@@ -881,387 +680,6 @@ Public Class TaskEditProperties
 
         Return Proceed
     End Function
-
-
-
-    Private Sub DoReplacement(
-        SSDoc As HCStructuredStorageDoc,
-        PropertySetName As String,
-        PropertyName As String,
-        PropertyNameEnglish As String,
-        FindSearchType As String,
-        FindString As String,
-        ReplaceSearchType As String,
-        ReplaceString As String
-        )
-
-        Dim UC As New UtilsCommon
-
-        Dim tf As Boolean
-        Dim Proceed As Boolean = True
-        Dim s As String
-        Dim AddProp As Boolean
-
-        AddProp = (Me.AutoAddMissingProperty) And (PropertySetName.ToLower = "custom")
-
-        If FindSearchType = "X" Then
-            If SSDoc.ExistsProp(PropertySetName, PropertyNameEnglish) Then ' Not an error if it's already not there.
-                tf = SSDoc.DeleteProp(PropertySetName, PropertyNameEnglish)
-
-                If Not tf Then
-                    Proceed = False
-                    If PropertyName = PropertyNameEnglish Then
-                        s = $"Unable to delete property '{PropertyName}'.  This command only works on custom properties."
-                    Else
-                        s = $"Unable to delete property '{PropertyName}({PropertyNameEnglish})'.  This command only works on custom properties."
-                    End If
-                    If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                End If
-
-            End If
-
-        Else
-            Dim PropertyValue As String = CStr(SSDoc.GetPropValue(PropertySetName, PropertyNameEnglish))
-            If PropertyValue Is Nothing Then
-                If AddProp Then
-                    Proceed = SSDoc.AddProp(PropertySetName, PropertyNameEnglish, Value:=Nothing)
-                    If Proceed Then
-                        PropertyValue = CStr(SSDoc.GetPropValue(PropertySetName, PropertyNameEnglish))
-                        If PropertyValue Is Nothing Then
-                            Proceed = False
-                        End If
-                    End If
-                Else
-                    Proceed = False
-                    If PropertyName = PropertyNameEnglish Then
-                        s = $"Property '{PropertyName}' not found or not recognized."
-                    Else
-                        s = $"Property '{PropertyName}({PropertyNameEnglish})' not found or not recognized."
-                    End If
-                    If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                End If
-
-            End If
-
-            If Proceed Then
-                If FindSearchType = "PT" Then
-                    PropertyValue = PropertyValue.Replace(FindString, ReplaceString)
-                    tf = SSDoc.SetPropValue(PropertySetName, PropertyNameEnglish, PropertyValue, AddProperty:=AddProp)
-
-                Else
-                    If FindSearchType = "WC" Then
-                        FindString = UC.GlobToRegex(FindString)
-                    End If
-                    If ReplaceSearchType = "PT" Then
-                        ' ReplaceString = Regex.Escape(ReplaceString)
-                    End If
-
-                    PropertyValue = Text.RegularExpressions.Regex.Replace(PropertyValue, FindString, ReplaceString, Text.RegularExpressions.RegexOptions.IgnoreCase)
-                    tf = SSDoc.SetPropValue(PropertySetName, PropertyNameEnglish, PropertyValue, AddProperty:=AddProp)
-
-                End If
-
-                If Not tf Then
-                    Proceed = False
-                    If PropertyName = PropertyNameEnglish Then
-                        s = $"Unable to replace property value '{PropertyName}'."
-                    Else
-                        s = $"Unable to replace property value '{PropertyName}({PropertyNameEnglish})'."
-                    End If
-                    If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                End If
-
-            End If
-
-        End If
-
-    End Sub
-
-    Private Sub DoFormulaSubstitution(
-        SSDoc As HCStructuredStorageDoc,
-        PropertyName As String,
-        ReplaceSearchType As String,
-        ByRef FindString As String,
-        ByRef ReplaceString As String
-        )
-
-        Dim s As String
-
-        FindString = SSDoc.SubstitutePropertyFormulas(FindString, TaskLogger)
-        If FindString Is Nothing Then
-            s = $"Unable to process formula in Find text '{FindString}' for property '{PropertyName}'"
-            If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-        End If
-
-        If ReplaceSearchType = "EX" Then
-            Dim OriginalReplaceString As String = ReplaceString  ' Just for error reporting.
-            ReplaceString = SSDoc.SubstitutePropertyFormulas(ReplaceString, TaskLogger, True)
-            If ReplaceString Is Nothing OrElse ReplaceString.ToLower.Contains("<nothing>") Then
-                s = $"Unable to evaluate expression in Replace text '{OriginalReplaceString}' for property '{PropertyName}'"
-                If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-            End If
-        Else
-            ReplaceString = SSDoc.SubstitutePropertyFormulas(ReplaceString, TaskLogger)
-            If ReplaceString Is Nothing Then
-                s = $"Unable to process formula in Replace text '{ReplaceString}' for property '{PropertyName}'"
-                If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-            End If
-        End If
-
-    End Sub
-
-    Private Sub DoFindReplace(
-        SEApp As SolidEdgeFramework.Application,
-        SEDoc As SolidEdgeFramework.SolidEdgeDocument,
-        PropertiesToEditDict As Dictionary(Of String, Dictionary(Of String, String))
-        )
-
-        Dim PropertySets As SolidEdgeFramework.PropertySets = Nothing
-        Dim Properties As SolidEdgeFramework.Properties = Nothing
-        Dim Prop As SolidEdgeFramework.Property = Nothing
-
-        Dim PropertySetName As String = ""
-        Dim PropertyName As String = ""
-        Dim FindString As String = ""
-        Dim ReplaceString As String = ""
-        Dim FindSearchType As String = ""
-        Dim ReplaceSearchType As String = ""
-
-        Dim PropertyFound As Boolean = False
-
-        Dim Proceed As Boolean = True
-        Dim s As String
-
-        Dim UC As New UtilsCommon
-
-        For Each RowIndexString In PropertiesToEditDict.Keys
-
-            Proceed = True
-
-            ' ####################### Get parameters #######################
-
-            PropertyName = PropertiesToEditDict(RowIndexString)("PropertyName")
-            PropertySetName = PropertiesToEditDict(RowIndexString)("PropertySet")
-            FindSearchType = PropertiesToEditDict(RowIndexString)("FindSearch")
-            FindString = PropertiesToEditDict(RowIndexString)("FindString")
-            ReplaceSearchType = PropertiesToEditDict(RowIndexString)("ReplaceSearch")
-            ReplaceString = PropertiesToEditDict(RowIndexString)("ReplaceString")
-
-
-            ' ####################### Do formula substitution #######################
-
-            If Proceed Then
-                Dim FullName As String = UC.GetFOAFilename(SEDoc.FullName)
-
-                FindString = UC.SubstitutePropertyFormulas(SEDoc, FullName, FindString, Me.PropertiesData, TaskLogger)
-                If FindString Is Nothing Then
-                    Proceed = False
-                    s = $"Unable to process formula in Find text '{FindString}' for property '{PropertyName}'"
-                    If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                End If
-
-                If ReplaceSearchType = "EX" Then
-                    Dim OriginalReplaceString As String = ReplaceString
-
-                    ReplaceString = UC.SubstitutePropertyFormulas(SEDoc, FullName, ReplaceString, Me.PropertiesData, TaskLogger, True)
-
-                    If ReplaceString Is Nothing OrElse ReplaceString.ToLower.Contains("<nothing>") Then
-                        Proceed = False
-                        s = $"Unable to evaluate expression in Replace text '{OriginalReplaceString}' for property '{PropertyName}'"
-                        If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                    End If
-                Else
-                    ReplaceString = UC.SubstitutePropertyFormulas(SEDoc, FullName, ReplaceString, Me.PropertiesData, TaskLogger)
-                    If ReplaceString Is Nothing Then
-                        Proceed = False
-                        s = $"Unable to process formula in Replace text '{ReplaceString}' for property '{PropertyName}'"
-                        If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                    End If
-                End If
-            End If
-
-            ' ####################### Get the property object from the file #######################
-
-            If Proceed Then
-                Try
-                    Prop = UC.GetProp(SEDoc, PropertySetName, PropertyName, 0, AutoAddMissingProperty)
-                    If Prop Is Nothing Then
-                        If Not FindSearchType = "X" Then
-                            Proceed = False
-                            s = $"Property '{PropertySetName}.{PropertyName}' not found."
-                            If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                        End If
-                    End If
-
-                Catch ex As Exception
-                    Proceed = False
-                    s = $"Property '{PropertySetName}.{PropertyName}' not found or not recognized.  Exception: {ex.Message}"
-                    If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                End Try
-
-            End If
-
-            ' ####################### Delete or do the replacement. #######################
-
-            If Proceed Then
-
-                If FindSearchType = "X" Then
-                    Try
-                        If Prop IsNot Nothing Then
-                            Prop.Delete()
-                        End If
-                    Catch ex As Exception
-                        Proceed = False
-                        s = $"Unable to delete property '{PropertyName}'.  This command only works on custom properties.  Exception: {ex.Message}"
-                        If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                    End Try
-
-                Else
-
-                    Dim PropValue As String = ""
-                    Dim SETypeName As String = ""
-
-                    Try
-                        Dim TypeName = Microsoft.VisualBasic.Information.TypeName(Prop.Value) ' Integer, String, Double, Date, Boolean
-
-                        If FindSearchType = "PT" Then
-                            If Not FindString.Trim = "" Then
-                                PropValue = Replace(CType(Prop.Value, String), FindString, ReplaceString, 1, -1, vbTextCompare)
-                            Else
-                                PropValue = ReplaceString
-                            End If
-
-                        Else
-                            If FindSearchType = "WC" Then
-                                FindString = UC.GlobToRegex(FindString)
-                            End If
-
-                            PropValue = Text.RegularExpressions.Regex.Replace(
-                                CType(Prop.Value, String), FindString, ReplaceString, Text.RegularExpressions.RegexOptions.IgnoreCase)
-                        End If
-
-                        Select Case TypeName.ToLower
-                            Case "string"
-                                SETypeName = "Text"
-                                'Prop.Value = PropValue
-                                If Not PropValue.Trim = "" Then
-                                    Prop.Value = PropValue.Trim
-                                Else
-                                    Prop.Value = " "  ' Cannot set Prop.Value = "" with API.  Works in UI.
-                                End If
-
-                            Case "integer"
-                                SETypeName = "Number"
-
-                                Proceed = False
-                                s = $"Property '{PropertyName}': Currently unable to process variable type '{SETypeName}'"
-                                If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-
-                                ' First try int, then double
-                                'Try
-                                '    Dim i As Integer = CInt(PropValue)
-                                '    Prop.Value = i  <- This doesn't work, but doesn't throw an exception
-                                '    If Not CInt(Prop.Value) = i Then  <- This breaks something.  Bombs out later getting SEDoc.Fullname.
-                                '        Dim k = 0
-                                '    End If
-                                '    Dim j = 0
-                                'Catch ex2 As Exception
-                                '    Dim d As Double = CDbl(PropValue)
-                                '    Prop.Value = d
-                                '    Dim j = 0
-                                'End Try
-
-                            Case "double"
-                                SETypeName = "Number"
-
-                                Proceed = False
-                                s = $"Property '{PropertyName}': Currently unable to process variable type '{SETypeName}'"
-                                If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-
-                                'Dim d As Double = CDbl(PropValue)
-                                'Prop.Value = d
-
-                            Case "date"
-                                SETypeName = "Date"
-                                Prop.Value = CType(PropValue, DateTime)
-
-                            Case "boolean"
-                                SETypeName = "Yes or No"
-                                Prop.Value = CBool(PropValue)
-                        End Select
-
-                    Catch ex As Exception
-                        Proceed = False
-                        s = $"Unable to set '{PropertyName}' (variable type '{SETypeName}') to '{PropValue}'.  Exception: {ex.Message}"
-                        If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                    End Try
-
-                End If
-
-            End If
-
-
-            ' ####################### Save the properties #######################
-
-            If Proceed Then
-                Try
-                    SEApp.DoIdle()
-                    PropertySets = CType(SEDoc.Properties, SolidEdgeFramework.PropertySets)
-                    For Each Properties In PropertySets
-                        Dim ss = Properties.Name
-                        Properties.Save()
-                        SEApp.DoIdle()
-                    Next
-                    If SEDoc.ReadOnly Then
-                        s = "Cannot save document marked 'Read Only'"
-                        If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-
-                    Else
-                        SEDoc.Save()
-                        SEApp.DoIdle()
-                    End If
-
-                Catch ex As Exception
-                    Proceed = False
-                    s = $"Problem accessing or saving Property.  Exception: {ex.Message}"
-                    If Not Me.TaskLogger.ContainsMessage(s) Then Me.TaskLogger.AddMessage(s)
-                End Try
-            End If
-
-            ' ####################### For System.Material, update density, face style etc if needed #######################
-
-            If Proceed Then
-                PropertyName = PropertiesToEditDict(RowIndexString)("PropertyName")
-                PropertySetName = PropertiesToEditDict(RowIndexString)("PropertySet")
-
-                Dim tf As Boolean = PropertySetName.ToLower = "system"
-                tf = tf Or (PropertySetName.ToLower = "system")
-                tf = tf And (PropertyName.ToLower = "material")
-                tf = tf And (Me.AutoUpdateMaterial)
-
-                If tf Then
-                    Select Case UC.GetDocType(SEDoc)
-                        Case "par", "psm"
-                            Dim UM As New UtilsMaterials
-                            UM.UpdateMaterialFromMaterialTable(SEApp, SEDoc, Me.MaterialTable,
-                                                               _RetainFaceStyleOverrides:=True,
-                                                               _UpdateFaceStyles:=True,
-                                                               _UseFinishFaceStyle:=False,
-                                                               _FinishName:="",
-                                                               _ExcludedFinishesList:=Nothing,
-                                                               _OverrideBodyFaceStyle:=False,
-                                                               _OverrideMaterialFaceStyle:=False,
-                                                               Me.TaskLogger)
-
-                        Case Else
-                            ' Not an error
-                    End Select
-                End If
-            End If
-
-        Next
-
-    End Sub
 
 
     Private Function GetPropertiesToEditDict() As Dictionary(Of String, Dictionary(Of String, String))

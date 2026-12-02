@@ -50,131 +50,67 @@ Public Class HCSavedExpressions
         '\\Any text will be converted in UPPERCASE
         '...
 
-        Dim NewWay As Boolean = True
-        If NewWay Then
+        Dim InList As List(Of String) = IO.File.ReadAllLines(Filename).ToList
 
-            Dim InList As List(Of String) = IO.File.ReadAllLines(Filename).ToList
+        Dim ItemsList As New List(Of List(Of String))
+        Dim ItemList As List(Of String) = Nothing
 
-            Dim ItemsList As New List(Of List(Of String))
-            Dim ItemList As List(Of String) = Nothing
+        For Each Line In InList
+            If Line.StartsWith("[EXP]") Then
+                ItemList = New List(Of String)
+                ItemsList.Add(ItemList)
+                Continue For
+            End If
+            ItemList.Add(Line)
+        Next
 
-            For Each Line In InList
-                If Line.StartsWith("[EXP]") Then
-                    ItemList = New List(Of String)
-                    ItemsList.Add(ItemList)
+        Me.Items.Clear()
+
+        For Each tmpItemList As List(Of String) In ItemsList
+            Dim tmpName As String = ""
+            Dim CommentList As List(Of String) = Nothing
+            Dim ExpressionList As List(Of String) = Nothing
+            Dim InCodeSection As Boolean = False
+            Dim Language As String = "NCalc"
+
+            For i = 0 To tmpItemList.Count - 1
+                Dim Line = tmpItemList(i)
+                If i = 0 Then
+                    tmpName = Line
                     Continue For
                 End If
-                ItemList.Add(Line)
+                If Line.StartsWith("[EXP_TEXT]") Then
+                    CommentList = New List(Of String)
+                    ExpressionList = New List(Of String)
+                    InCodeSection = True
+                    Continue For
+                End If
+                If InCodeSection Then
+                    If Line.StartsWith("\\") Then
+                        CommentList.Add(Line.Replace("\\", "").Trim)
+                    Else
+                        ExpressionList.Add(Line)
+                        If Line.ToLower.Contains("return") Then Language = "VB"
+                    End If
+                End If
             Next
 
-            Me.Items.Clear()
+            Dim tmpSE As New SavedExpression
+            tmpSE.Name = tmpName
+            tmpSE.Language = Language
+            tmpSE.Comments = CommentList
 
-            For Each tmpItemList As List(Of String) In ItemsList
-                Dim tmpName As String = ""
-                Dim CommentList As List(Of String) = Nothing
-                Dim ExpressionList As List(Of String) = Nothing
-                Dim InCodeSection As Boolean = False
-                Dim Language As String = "NCalc"
+            Dim ExpressionString As String = ListOfStringToString(ExpressionList)
+            ExpressionString = ExpressionString.Trim()
+            ExpressionList = StringToListOfString(ExpressionString)
 
-                For i = 0 To tmpItemList.Count - 1
-                    Dim Line = tmpItemList(i)
-                    If i = 0 Then
-                        tmpName = Line
-                        Continue For
-                    End If
-                    If Line.StartsWith("[EXP_TEXT]") Then
-                        CommentList = New List(Of String)
-                        ExpressionList = New List(Of String)
-                        InCodeSection = True
-                        Continue For
-                    End If
-                    If InCodeSection Then
-                        If Line.StartsWith("\\") Then
-                            CommentList.Add(Line.Replace("\\", "").Trim)
-                        Else
-                            ExpressionList.Add(Line)
-                            If Line.ToLower.Contains("return") Then Language = "VB"
-                        End If
-                    End If
-                Next
+            tmpSE.Expression = ExpressionList
 
-                Dim tmpSE As New SavedExpression
-                tmpSE.Name = tmpName
-                tmpSE.Language = Language
-                tmpSE.Comments = CommentList
+            Me.Items.Add(tmpSE)
 
-                Dim ExpressionString As String = ListOfStringToString(ExpressionList)
-                ExpressionString = ExpressionString.Trim()
-                ExpressionList = StringToListOfString(ExpressionString)
+        Next
 
-                tmpSE.Expression = ExpressionList
-
-                Me.Items.Add(tmpSE)
-
-            Next
-
-            Save()
-
-        Else
-            'Dim SavedExpressionsDict As New Dictionary(Of String, Dictionary(Of String, String))
-
-            'Dim SR As IO.StreamReader = IO.File.OpenText(Filename)
-            'Dim SavedExpressions = SR.ReadToEnd
-
-            'SR.Close()
-
-            'SavedExpressions = SavedExpressions.Replace(vbLf, Chr(182)).Replace(vbCr, Chr(182))
-            'SavedExpressions = SavedExpressions.Replace(Chr(182), vbCrLf)
-
-            'Dim Expressions = SavedExpressions.Split(New String() {"[EXP]"}, StringSplitOptions.RemoveEmptyEntries)
-
-            'For Each Expression In Expressions
-
-            '    Dim ExpressionItems = Expression.Split(New String() {"[EXP_TEXT]"}, StringSplitOptions.RemoveEmptyEntries)
-
-            '    If ExpressionItems.Length = 2 Then
-
-            '        Dim SaveName As String = ExpressionItems(0).Replace(vbCrLf, "")
-            '        'Dim ExpressionAndComments = ExpressionItems(1).Split(CType("\\", Char)).First
-            '        Dim ExpressionAndComments = ExpressionItems(1).Split(CType("\\", Char))
-            '        Dim SaveExpression As String = UP.TrimCR(ExpressionAndComments(0))
-            '        Dim SaveComments As String = ""
-            '        If ExpressionAndComments.Count > 1 Then
-            '            For i As Integer = 1 To ExpressionAndComments.Count - 1
-            '                SaveComments = $"{SaveComments}{ExpressionAndComments(i)}{vbCrLf}"
-            '            Next
-            '        End If
-            '        SaveComments = UP.TrimCR(SaveComments)
-            '        Dim SaveLanguage As String = ""
-            '        If SaveExpression.ToLower.Contains("return") Then
-            '            SaveLanguage = "VB"
-            '        Else
-            '            SaveLanguage = "NCalc"
-            '        End If
-
-            '        SavedExpressionsDict(SaveName) = New Dictionary(Of String, String)
-            '        SavedExpressionsDict(SaveName)("Language") = SaveLanguage
-            '        SavedExpressionsDict(SaveName)("Comments") = SaveComments
-            '        SavedExpressionsDict(SaveName)("Expression") = SaveExpression
-            '    End If
-            'Next
-
-            'Me.Items.Clear()
-
-            'For Each Name As String In SavedExpressionsDict.Keys
-            '    Me.Items.Add(New SavedExpression)
-            '    Dim tmpSE As SavedExpression = Me.Items(Me.Items.Count - 1)
-            '    tmpSE.Name = Name
-            '    tmpSE.Language = SavedExpressionsDict(Name)("Language")
-            '    'tmpSE.Comments = SavedExpressionsDict(Name)("Comments").Split(New String() {vbCrLf}, StringSplitOptions.RemoveEmptyEntries).ToList
-            '    'tmpSE.Expression = SavedExpressionsDict(Name)("Expression").Split(New String() {vbCrLf}, StringSplitOptions.RemoveEmptyEntries).ToList
-            '    tmpSE.Comments = SavedExpressionsDict(Name)("Comments").Split(CType(vbCrLf, Char)).ToList
-            '    tmpSE.Expression = SavedExpressionsDict(Name)("Expression").Split(CType(vbCrLf, Char)).ToList
-            '    Dim i = 0
-            'Next
-
-            'Save()
-        End If
+        Save()
 
     End Sub
 

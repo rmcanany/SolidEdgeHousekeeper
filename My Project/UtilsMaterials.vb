@@ -605,31 +605,26 @@ Public Class UtilsMaterials
 
                 Dim SubStage As String = "Starting"
                 Try
-                    Dim NewWay As Boolean = True
-                    If Not NewWay Then
-                        Body.ClearOverrides()
-                    Else
-                        Dim FacesList As New List(Of SolidEdgeGeometry.Face)
-                        For Each Face As SolidEdgeGeometry.Face In Faces
-                            FacesList.Add(Face)
+                    Dim FacesList As New List(Of SolidEdgeGeometry.Face)
+                    For Each Face As SolidEdgeGeometry.Face In Faces
+                        FacesList.Add(Face)
+                    Next
+                    Try
+                        SubStage = "Body"
+                        Body.Style = Nothing
+                        SubStage = "Features"
+                        For Each Feature As Object In Model.Features
+                            Try
+                                HCComObject.InvokeMethod(Feature, "SetStyle", New System.Runtime.InteropServices.DispatchWrapper(Nothing))
+                            Catch ex As Exception
+                                ErrorLogger.AddMessage($"Error clearing feature facestyles.  Exception: {ex.Message}")
+                            End Try
                         Next
-                        Try
-                            SubStage = "Body"
-                            Body.Style = Nothing
-                            SubStage = "Features"
-                            For Each Feature As Object In Model.Features
-                                Try
-                                    HCComObject.InvokeMethod(Feature, "SetStyle", New System.Runtime.InteropServices.DispatchWrapper(Nothing))
-                                Catch ex As Exception
-                                    ErrorLogger.AddMessage($"Error clearing feature facestyles.  Exception: {ex.Message}")
-                                End Try
-                            Next
-                            SubStage = "Faces"
-                            Body.SetFacesStyle(Faces.Count, FacesList.ToArray, Nothing)
-                        Catch ex2 As Exception
-                            ErrorLogger.AddMessage($"{SubStage} {ex2.Message}")
-                        End Try
-                    End If
+                        SubStage = "Faces"
+                        Body.SetFacesStyle(Faces.Count, FacesList.ToArray, Nothing)
+                    Catch ex2 As Exception
+                        ErrorLogger.AddMessage($"{SubStage} {ex2.Message}")
+                    End Try
 
                 Catch ex As Exception
                     Dim s As String = $"Could not reset body face styles.  Exception: {ex.Message}"

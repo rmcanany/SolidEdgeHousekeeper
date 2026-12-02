@@ -1828,8 +1828,6 @@ Public Class Form_Main
 
     Private Sub BT_AddSingleFiles_Click(sender As Object, e As EventArgs) Handles BT_AddSingleFiles.Click
 
-        Dim NewWay As Boolean = True
-
         Dim tmpFolderDialog As New OpenFileDialog
         tmpFolderDialog.Multiselect = True
         tmpFolderDialog.Filter =
@@ -1848,15 +1846,7 @@ Public Class Form_Main
             tmpItem.ImageKey = "Files"
             tmpItem.Tag = "Files"
 
-            Dim FileLists As String = ""
-            For Each tmpFile As String In tmpFolderDialog.FileNames
-                If NewWay Then
-                    FileLists = FileLists & tmpFile & vbTab
-                Else
-                    FileLists = FileLists & tmpFile & ","
-                End If
-            Next
-            FileLists = FileLists.Remove(FileLists.Length - 1)  ' Remove trailing comma
+            Dim FileLists As String = String.Join(vbTab, tmpFolderDialog.FileNames)
 
             tmpItem.SubItems.Add(FileLists)
             tmpItem.Group = ListViewSources.Groups.Item("Sources")
@@ -1942,8 +1932,6 @@ Public Class Form_Main
 
     Private Sub BT_AddTeamCenter_Click(sender As Object, e As EventArgs) Handles BT_AddTeamCenter.Click
 
-        Dim NewWay As Boolean = True
-
         Dim FTCA As New FormTeamCenterAdd(Me)
         Dim Result As DialogResult = FTCA.ShowDialog()
 
@@ -1956,17 +1944,7 @@ Public Class Form_Main
             tmpItem.ImageKey = "teamcenter"
             tmpItem.Tag = "TeamCenter"
 
-            Dim FileLists As String = ""
-            For Each tmpFile As String In tmpFilelist
-
-                If NewWay Then
-                    FileLists = FileLists & tmpFile & vbTab
-                Else
-                    FileLists = FileLists & tmpFile & ","
-                End If
-
-            Next
-            FileLists = FileLists.Remove(FileLists.Length - 1)  ' Remove trailing comma
+            Dim FileLists As String = String.Join(vbTab, tmpFilelist)
 
             tmpItem.SubItems.Add(FileLists)
             tmpItem.Group = ListViewSources.Groups.Item("Sources")
@@ -2367,39 +2345,30 @@ Public Class Form_Main
 
     Private Sub BT_ExportList_Click(sender As Object, e As EventArgs) Handles BT_ExportList.Click
 
-        Dim NewWay As Boolean = True
-
         Dim tmpFileDialog As New SaveFileDialog
         tmpFileDialog.Title = "Save a list of files"
 
-        If NewWay Then
-            tmpFileDialog.Filter = "Tab separated variable files|*.tsv"
-        Else
-            tmpFileDialog.Filter = "Text files|*.txt"
-        End If
+        tmpFileDialog.Filter = "Tab separated variable files|*.tsv"
 
         If tmpFileDialog.ShowDialog() = DialogResult.OK Then
 
-            Dim content As String = ""
+            Dim content As New System.Text.StringBuilder
             For Each tmpItem As ListViewItem In ListViewFiles.Items
 
                 If tmpItem.Group.Name <> "Excluded" Then
-                    content += tmpItem.Name
+                    content.Append(tmpItem.Name)
 
                     For Each subItem As ListViewItem.ListViewSubItem In tmpItem.SubItems
-                        If NewWay Then
-                            If subItem.Bounds.Width <> 0 Then content += vbTab & subItem.Text
-                        Else
-                            If subItem.Bounds.Width <> 0 Then content += "," & subItem.Text
+                        If subItem.Bounds.Width <> 0 Then
+                            content.Append(vbTab).Append(subItem.Text)
                         End If
                     Next
 
-                    content += vbCrLf
-
+                    content.Append(vbCrLf)
                 End If
             Next
 
-            IO.File.WriteAllText(tmpFileDialog.FileName, content)
+            IO.File.WriteAllText(tmpFileDialog.FileName, content.ToString)
         End If
     End Sub
 
