@@ -54,7 +54,7 @@ See the [<ins>**Check Filename Help Topic**</ins>](https://github.com/rmcanany/S
 - Added the `RequiresForegroundProcessing` flag to `Check Drawing Parts List` (Thank you one more time **@Lui10!**).  Did the same for `Check Drawings` and `Update Drawings`.
 - Fixed an issue where an empty `Property Favorites` list was not allowed for `Edit Properties` or `Property Filters`.
 - Updated the [<ins>**Tips and Tricks Guide**</ins>](https://github.com/rmcanany/SolidEdgeHousekeeper/blob/master/TipsAndTricks.md) with some new user-reported use cases.
-- Made several performance and reliability improvements to the file list update code (Thank you **@Claude!**)
+- Made several performance and reliability improvements to multiple parts of the program.  (Thank you **@Claude!**)
 
 ## V2026.3
 

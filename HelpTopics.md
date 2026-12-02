@@ -199,12 +199,13 @@ To find files related to an assembly, the program follows links in the file, and
 
 Here are a few reasons the search can run into problems.
 
+- An assembly was moved or copied with Windows instead of Design Manager.  That can result in links pointing to non-existent files.  Housekeeper's `Open save` command can often help with those.
 - In a top down search, a linked file is outside the top-level directories.
 - A linked file was renamed or deleted.
-- The file name (including path) has more than 260 characters, and long paths aren't enabled in Windows.
-- The file is not a SE file, a newer version, or otherwise not readable.
+- The file name (including path) has 260 or more characters.  Many programs, including Solid Edge, cannot open those.
+- The file is not a SE file, created in a newer version, or otherwise not readable.
 
-As noted, the log file shows any unprocessed files.  The program populates the list with files it *did* find.  That way, you can decide how to proceed.  (Note, the option `Move missing files to the Excluded files section` affects whether missing files are reported in the log file or shown in the Excluded section of the list.  See the [<ins>**Configuration Tab -- General Page**</ins>](#general-page) for details.)
+As noted, the log file shows any unprocessed files.  The program populates the list with files it *did* find.  That way, you can decide how to proceed.  (Note, the [<ins>**Configuration Tab -- General Page**</ins>](#general-page) option `Move missing files to the Excluded files section` affects how missing files are reported.  Click the link for details.)
 
 One final thing to know.  The search reads the last-saved version of any file.  If a file is open with unsaved changes, the results may not be accurate.
 
@@ -351,7 +352,11 @@ If you select one or more files on the list, you can click the right mouse butto
 - **Copy:**  Copies all selected list items to the clipboard.  Does not include column headers.
 - **Find linked files:** Populates the list with files linked to a top-level assembly.  Similar to **Update** but no other File Sources are processed.
 - **Process selected:** Runs selected Tasks on the selected files. This does the same thing as clicking the **Process** button.
-- **Exclude from processing:** Moves the files to the *Excluded files* section of the list.  If the files are already in that section, they are moved back.
+- **Exclude from processing:** Moves the files to the *Excluded files* section of the list.  Excluded files are ignored when processing tasks.  
+
+  Using this shortcut on excluded files moves them back to their normal place on the list.  Unless they can't be used, that is.  
+
+  Files that can't be used (missing, path too long, drive not responding) remain excluded.  Those are displayed in red; a tooltip shows the reason.  The program checks the file every time a move is attempted.  If it becomes readable, it will be moved.
 - **Remove from list** Removes files from the list.
 - **Move files to Recycle Bin:** This is kinda asking for trouble, but can be handy with top-level assembly `Report unrelated files`.  If there are a lot of them, cleanup is a hassle.  Here's how I do it now.  
  
@@ -782,7 +787,11 @@ This setting affects the file list.  When enabled (the default) the list groups 
 - `Remind me if I need to update the file list`  
 This is to tell the user that the file list is not automatically populated when folders (and other inputs) are selected.  There are reasons to do it that way, but it is confusing for new users.  The constant reminder is very annoying.  You'll want to disable it right away.
 - `Move missing files to the Excluded files section`  
-The default when you update the file list is to report missing files in the log file and not add them to the list.  This option moves those to the `Excluded files` section instead.  Missing files do not occur with folder searches, but can with imported lists, `Dependency Sort`, and otherwise.  Excluded files are ignored when processing tasks.  Other problems, such as invalid file names or files containing unresolved links, are still reported.
+The default when you update the file list is to report missing files in the log file.  This option moves those to the `Excluded files` section instead.  
+
+  A file is considered missing if it's not on disk, has a path with 260 or more characters, or is on a drive that currently cannot be reached.  Those are displayed in red on the list; a tooltip shows the reason.  
+  
+  Other problems, such as invalid file names, are still reported in the log.  
 - `Do not show processed files in Most Recently Used List`  
 This keeps from clogging up Solid Edge's file list with those processed in batch mode.
 - `Update list after this many files`  
