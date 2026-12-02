@@ -2163,128 +2163,44 @@ Public Class Form_Main
 
     Private Sub ListViewSources_DragDrop(sender As Object, e As DragEventArgs) Handles ListViewSources.DragDrop, ListViewFiles.DragDrop
 
-        Dim NewWay As Boolean = True
+        If e.Data.GetDataPresent(DataFormats.FileDrop) Then
+            Dim extFilter As New List(Of String)
+            If Me.FilterAsm Then extFilter.Add(".asm")
+            If Me.FilterPar Then extFilter.Add(".par")
+            If Me.FilterPsm Then extFilter.Add(".psm")
+            If Me.FilterDft Then extFilter.Add(".dft")
 
-        If NewWay Then
-            If e.Data.GetDataPresent(DataFormats.FileDrop) Then
-                Dim extFilter As New List(Of String)
-                If Me.FilterAsm Then extFilter.Add(".asm")
-                If Me.FilterPar Then extFilter.Add(".par")
-                If Me.FilterPsm Then extFilter.Add(".psm")
-                If Me.FilterDft Then extFilter.Add(".dft")
+            Dim OutFilenames As New List(Of String)
+            Dim InFilenames As String() = CType(e.Data.GetData(DataFormats.FileDrop), String())
 
-                Dim OutFilenames As New List(Of String)
-                Dim InFilenames As String() = CType(e.Data.GetData(DataFormats.FileDrop), String())
+            For Each FileName As String In InFilenames
+                If Not extFilter.Contains(IO.Path.GetExtension(FileName).ToLower) Then Continue For
 
-                For Each FileName As String In InFilenames
-                    If Not extFilter.Contains(IO.Path.GetExtension(FileName).ToLower) Then Continue For
-
-                    If IO.File.Exists(FileName) Then
-                        OutFilenames.Add(FileName)
-                    End If
-                Next
-
-                If OutFilenames.Count > 0 Then
-                    Dim FilenamesString As String = String.Join(vbTab, OutFilenames)
-
-                    Dim tmpItem As New ListViewItem
-
-                    tmpItem.Text = "DragDrop"
-                    tmpItem.ImageKey = "ASM_Folder"
-                    tmpItem.Tag = "Files"
-
-                    tmpItem.SubItems.Add(FilenamesString)
-                    tmpItem.Group = ListViewSources.Groups.Item("Sources")
-                    tmpItem.Name = FilenamesString
-
-                    If Not ListViewSources.Items.ContainsKey(tmpItem.Name) Then
-                        ListViewSources.Items.Add(tmpItem)
-                        ListViewSources.AutoResizeColumns(ColumnHeaderAutoResizeStyle.ColumnContent)
-                    End If
-
-                    ListViewFilesOutOfDate = True
-
+                If IO.File.Exists(FileName) Then
+                    OutFilenames.Add(FileName)
                 End If
+            Next
 
-            End If
-        Else
-            Dim UC As New UtilsCommon
+            If OutFilenames.Count > 0 Then
+                Dim FilenamesString As String = String.Join(vbTab, OutFilenames)
 
-            If e.Data.GetDataPresent(DataFormats.FileDrop) Then
+                Dim tmpItem As New ListViewItem
 
-                Dim DragDropGroupPresent As Boolean
+                tmpItem.Text = "DragDrop"
+                tmpItem.ImageKey = "ASM_Folder"
+                tmpItem.Tag = "Files"
 
-                DragDropGroupPresent = False
-                For Each g As ListViewGroup In ListViewSources.Groups
-                    If g.Name = "DragDrop" Then
-                        DragDropGroupPresent = True
-                        Exit For
-                    End If
-                Next
+                tmpItem.SubItems.Add(FilenamesString)
+                tmpItem.Group = ListViewSources.Groups.Item("Sources")
+                tmpItem.Name = FilenamesString
 
-                If Not DragDropGroupPresent Then
-                    Dim tmpItem As New ListViewItem
-                    tmpItem.Text = "DragDrop"
-                    tmpItem.Group = ListViewSources.Groups.Item("Sources")
-                    tmpItem.ImageKey = "ASM_Folder"
-                    tmpItem.Tag = "DragDrop"
-                    tmpItem.Name = "DragDrop"
-                    If Not ListViewSources.Items.ContainsKey(tmpItem.Name) Then ListViewSources.Items.Add(tmpItem)
-
+                If Not ListViewSources.Items.ContainsKey(tmpItem.Name) Then
+                    ListViewSources.Items.Add(tmpItem)
+                    ListViewSources.AutoResizeColumns(ColumnHeaderAutoResizeStyle.ColumnContent)
                 End If
-
-                ListViewFiles.BeginUpdate()
-
-                Dim extFilter As New List(Of String)
-                If Me.FilterAsm Then extFilter.Add(".asm")
-                If Me.FilterPar Then extFilter.Add(".par")
-                If Me.FilterPsm Then extFilter.Add(".psm")
-                If Me.FilterDft Then extFilter.Add(".dft")
-
-                Dim Filenames As String() = CType(e.Data.GetData(DataFormats.FileDrop), String())
-                For Each FileName As String In Filenames
-
-                    If UC.FilenameIsOK(FileName) Then
-
-                        If Not extFilter.Contains(IO.Path.GetExtension(FileName).ToLower) Then Continue For
-
-                        If IO.File.Exists(FileName) Then
-
-                            'If Not ListViewFiles.Items.ContainsKey(FileName) Then
-
-                            'End If
-                            Dim tmpLVItem As New ListViewItem
-                            tmpLVItem.Text = IO.Path.GetFileName(FileName)
-                            tmpLVItem.SubItems.Add(IO.Path.GetDirectoryName(FileName))
-                            tmpLVItem.ImageKey = "Unchecked"
-                            tmpLVItem.Tag = IO.Path.GetExtension(FileName).ToLower 'Backup gruppo
-                            tmpLVItem.Name = FileName
-                            tmpLVItem.Group = ListViewFiles.Groups.Item(IO.Path.GetExtension(FileName).ToLower)
-                            'ListViewFiles.Items.Add(tmpLVItem)
-
-                            'Dim ItemPresent As Boolean
-
-                            'ItemPresent = False
-                            'For Each CacheItem As ListViewItem In DragDropCache
-                            '    If tmpLVItem.Name = CacheItem.Name Then
-                            '        ItemPresent = True
-                            '        Exit For
-                            '    End If
-                            'Next
-                            'If Not ItemPresent Then
-                            '    DragDropCache.Add(tmpLVItem)
-                            'End If
-
-
-                        End If
-
-                    End If
-
-                Next
-
-                ListViewFiles.EndUpdate()
 
                 ListViewFilesOutOfDate = True
+
             End If
 
         End If
