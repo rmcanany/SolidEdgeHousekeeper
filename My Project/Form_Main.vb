@@ -2457,6 +2457,8 @@ Public Class Form_Main
     Private Sub ToggleExcluded()
         Dim NotRemovedFromExcluded As New List(Of String)
 
+        Dim UC As New UtilsCommon
+
         For i = ListViewFiles.SelectedItems.Count - 1 To 0 Step -1
 
             Dim tmpItem As ListViewItem = ListViewFiles.SelectedItems.Item(i)
@@ -2465,7 +2467,10 @@ Public Class Form_Main
                 tmpItem.Group = ListViewFiles.Groups.Item("Excluded")
 
             Else
-                If IO.File.Exists(tmpItem.Name) Then
+                Dim Result = UC.CheckSEFile(tmpItem.Name, CheckExists:=True)
+
+                If Result.Status = UtilsCommon.CheckSEFileConstants.OK Then
+
                     tmpItem.Group = ListViewFiles.Groups.Item(IO.Path.GetExtension(tmpItem.Name).ToLower)
 
                     If tmpItem.ForeColor = Color.Red Then
@@ -2473,20 +2478,15 @@ Public Class Form_Main
                         tmpItem.ForeColor = Color.Black
                         tmpItem.SubItems.Item(1).ForeColor = Color.Black
 
-                        Dim tmpFinfo As IO.FileInfo = New IO.FileInfo(tmpItem.Name)
+                        tmpItem.ToolTipText = $"{UC.GetFileName(tmpItem.Name)}{vbCrLf}{UC.CreateLVFilesTooltip(Result.Status, Result.FileInfo)}"
 
-                        tmpItem.ToolTipText = tmpItem.Name & vbCrLf &
-                            "Size: " & (tmpFinfo.Length / 1024).ToString("0") & " KB" & vbCrLf &
-                            "Date created: " & tmpFinfo.CreationTime.ToShortDateString() & vbCrLf &
-                            "Date modified: " & tmpFinfo.LastWriteTime.ToShortDateString()
-
-                        If tmpFinfo.IsReadOnly Then
+                        If Result.FileInfo.IsReadOnly Then
                             tmpItem.BackColor = Color.LightGray
                             tmpItem.SubItems.Item(1).BackColor = Color.LightGray '<----- setting the read-only backcolor
                         End If
                     End If
                 Else
-                    NotRemovedFromExcluded.Add(IO.Path.GetFileName(tmpItem.Name))
+                    NotRemovedFromExcluded.Add(UC.GetFileName(tmpItem.Name))
                 End If
             End If
 
@@ -2649,6 +2649,7 @@ Public Class Form_Main
         MsgBox("This command is temporarily disabled.  Please use 'Update' instead.")
         Exit Sub
 
+        ' ###### Preserving contributed code so it's easy to reverse any changes ###### 
 
         'Dim DMApp As New DesignManager.Application
         'Dim DMDoc As DesignManager.Document

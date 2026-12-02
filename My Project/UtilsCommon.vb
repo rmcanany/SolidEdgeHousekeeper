@@ -10,19 +10,147 @@ Public Class UtilsCommon
 
     Public tmpList As Collection
 
-    Public Function FilenameIsOK(ByVal fileName As String) As Boolean
-        ' Checks the filename itself, not the file.
-        ' Looks for null, illegal characters (*|>...), and a few other things.
-        ' Claims to check for too-long paths.  "Too long" means > 32,768, not the NTFS 260.
-        ' Does not check if the file exists.
+    Private RootReachables As Dictionary(Of String, Boolean) = New Dictionary(Of String, Boolean)(StringComparer.OrdinalIgnoreCase)
 
-        Try
-            Dim fi As New IO.FileInfo(fileName)
-        Catch ex As Exception
-            Dim T = ex.GetType.Name
-            Return False
-        End Try
-        Return True
+
+    Public Enum CheckSEFileConstants
+        OK
+        PathTooLong
+        FileNotFound
+        RootNotReachable
+        IllegalFilename
+        NotSolidEdgeFile
+        RelativePath
+        UnauthorizedAccess
+    End Enum
+
+    Public Function CheckSEFile(
+        ByVal FileName As String,
+        CheckExists As Boolean
+        ) As (Status As CheckSEFileConstants, FileInfo As IO.FileInfo)
+
+        ' Checks the filename first, then the file itself.
+        ' Filename problems include empty string, illegal characters (*|>...), and a few others.
+        ' File problems include file not found, root not reachable, and permission issues.
+
+        ' Doesn't check if the file can be opened in SE.  Corrupt files, etc. pass the test.
+
+        Dim ValidExtensions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {".par", ".psm", ".asm", ".dft"}
+
+        Dim Extension As String = GetExtension(FileName)
+        Dim Directory As String = GetDirectoryName(FileName)
+        Dim HasBadFolderName As Boolean = False
+
+        If Directory IsNot Nothing Then
+            Dim tmpParts As List(Of String) = Directory.Split({"\"c, "/"c}).ToList
+            For Each tmpPart As String In tmpParts
+                If tmpPart.EndsWith(" ") OrElse tmpPart.EndsWith(".") Then
+                    HasBadFolderName = True
+                    Exit For
+                End If
+            Next
+        End If
+
+        Dim Status As CheckSEFileConstants = CheckSEFileConstants.OK
+        Dim FileInfo As IO.FileInfo = Nothing
+
+        If FileName Is Nothing Then
+            Status = CheckSEFileConstants.IllegalFilename
+        ElseIf FileName.Trim = "" OrElse FileName.EndsWith(" ") OrElse FileName.EndsWith(".") Then
+            Status = CheckSEFileConstants.IllegalFilename
+        ElseIf FileName.Length > 259 Then
+            Status = CheckSEFileConstants.PathTooLong
+        ElseIf Not ValidExtensions.Contains(Extension) Then
+            Status = CheckSEFileConstants.NotSolidEdgeFile
+        ElseIf Not IO.Path.IsPathRooted(FileName) Then
+            Status = CheckSEFileConstants.RelativePath
+        ElseIf Directory.Length > 247 Then
+            Status = CheckSEFileConstants.PathTooLong
+        ElseIf HasBadFolderName Then
+            Status = CheckSEFileConstants.IllegalFilename
+        ElseIf Not IsRootReachable(FileName) Then
+            Status = CheckSEFileConstants.RootNotReachable
+        Else
+            Try
+                FileInfo = New IO.FileInfo(FileName)
+                If CheckExists Then
+                    If Not FileInfo.Exists Then
+                        Status = CheckSEFileConstants.FileNotFound
+                    End If
+                End If
+            Catch ex As Security.SecurityException
+                Status = CheckSEFileConstants.UnauthorizedAccess
+            Catch ex As UnauthorizedAccessException
+                Status = CheckSEFileConstants.UnauthorizedAccess
+            Catch ex As ArgumentException
+                Status = CheckSEFileConstants.IllegalFilename
+            Catch ex As Exception
+                Status = CheckSEFileConstants.IllegalFilename
+            End Try
+        End If
+
+        Return (Status, FileInfo)
+    End Function
+
+    Public Function CreateLVFilesTooltip(
+         Status As CheckSEFileConstants,
+         FileInfo As IO.FileInfo
+         ) As String
+
+        Dim Tooltip As String = ""
+
+        Select Case Status
+            Case CheckSEFileConstants.OK
+                Tooltip = $"Size: {(FileInfo.Length / 1024).ToString("0")} KB{vbCrLf}"
+                Tooltip = $"{Tooltip}Date created: {FileInfo.CreationTime.ToShortDateString()}{vbCrLf}"
+                Tooltip = $"{Tooltip}Date modified: {FileInfo.LastWriteTime.ToShortDateString()}"
+            Case UtilsCommon.CheckSEFileConstants.FileNotFound
+                Tooltip = "File not found"
+            Case UtilsCommon.CheckSEFileConstants.PathTooLong
+                Tooltip = "Path name too long"
+            Case UtilsCommon.CheckSEFileConstants.RootNotReachable
+                Tooltip = "Drive did not respond"
+            Case Else
+                Tooltip = "Could not be processed"
+        End Select
+
+        Return Tooltip
+    End Function
+
+    Public Function IsRootReachable(Path As String) As Boolean
+
+        ' \\server\share\a\b\c.par, -> \\server\share
+        ' D:\Projects\a\b.par, -> D:\
+        ' a.par -> ""
+
+        Dim TargetCount As Integer
+        If Path.StartsWith("\\") Then
+            TargetCount = 4
+        Else
+            TargetCount = 1
+        End If
+
+        Dim EndIdx As Integer
+        Dim SlashCount As Integer = 0
+        For EndIdx = 0 To Path.Length - 1
+            If Path(EndIdx) = "\" Then SlashCount += 1
+            If SlashCount = TargetCount Then Exit For
+        Next
+
+        Dim Root As String = Nothing
+
+        If SlashCount = TargetCount Then
+            If TargetCount = 1 Then EndIdx += 1  ' Keep the trailing \ on local drives
+            Root = Path.Substring(0, EndIdx)
+        Else
+            Root = ""
+        End If
+
+        If Not Me.RootReachables.ContainsKey(Root) Then
+            Me.RootReachables(Root) = IO.Directory.Exists(Root)
+        End If
+
+        Return Me.RootReachables(Root)
 
     End Function
 

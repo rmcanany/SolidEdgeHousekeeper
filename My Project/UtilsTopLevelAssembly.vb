@@ -4,7 +4,6 @@ Public Class UtilsTopLevelAssembly
     Public Property FMain As Form_Main
     Public Property ErrorLogger As Logger
 
-    Private Property RootReachables As Dictionary(Of String, Boolean)
     Private Property TopLevelFolders As List(Of String)
     Private Property DMApp As RevisionManager.Application
     Private Property AllLinkedFilenames As HashSet(Of String)
@@ -25,7 +24,6 @@ Public Class UtilsTopLevelAssembly
         Me.FMain = _Form_Main
         Me.ErrorLogger = _ErrorLogger
 
-        Me.RootReachables = New Dictionary(Of String, Boolean)(StringComparer.OrdinalIgnoreCase)
         Me.ValidExtensions = New List(Of String) From {".asm", ".par", ".psm", ".dft"}
         Me.ValidExtensionWildcards = New List(Of String) From {"*.asm", "*.par", "*.psm", "*.dft"}
     End Sub
@@ -205,6 +203,8 @@ Public Class UtilsTopLevelAssembly
 
         Dim FileLinksContainer As New FileLinksContainer
 
+        Dim UC As New UtilsCommon
+
         Dim ProcessingOrder As List(Of String) = {".par", ".psm", ".asm", ".dft"}.ToList
 
         For Each ParentExtension As String In ProcessingOrder
@@ -241,7 +241,7 @@ Public Class UtilsTopLevelAssembly
 
                         For Each LinkName As String In LinkNames
 
-                            If Not PrecheckLink(FileLinksContainer, FileLinks, LinkName) Then
+                            If Not PrecheckLink(FileLinksContainer, FileLinks, LinkName, UC) Then
                                 Continue For
                             End If
 
@@ -267,7 +267,8 @@ Public Class UtilsTopLevelAssembly
     Private Function PrecheckLink(
         FileLinksContainer As FileLinksContainer,
         FileLinks As FileLinks,
-        LinkName As String
+        LinkName As String,
+        UC As UtilsCommon
         ) As Boolean
 
         Dim OKToProcess As Boolean = True
@@ -307,7 +308,7 @@ Public Class UtilsTopLevelAssembly
         End If
 
         ' ## UNREACHABLE PATH ##
-        If OKToProcess AndAlso (LinkName.Length > 260 OrElse Not IsRootReachable(LinkName, RootReachables)) Then
+        If OKToProcess AndAlso (LinkName.Length > 259 OrElse Not UC.IsRootReachable(LinkName)) Then
             IsNotOpened = True
             OKToProcess = False
         End If
@@ -950,46 +951,6 @@ Public Class UtilsTopLevelAssembly
         End If
 
         Return IndexedDrives
-    End Function
-
-    Private Function IsRootReachable(
-        Path As String,
-        RootReachables As Dictionary(Of String, Boolean)
-        ) As Boolean
-
-        ' \\server\share\a\b\c.par, -> \\server\share
-        ' D:\Projects\a\b.par, -> D:\
-        ' a.par -> ""
-
-        Dim TargetCount As Integer
-        If Path.StartsWith("\\") Then
-            TargetCount = 4
-        Else
-            TargetCount = 1
-        End If
-
-        Dim EndIdx As Integer
-        Dim SlashCount As Integer = 0
-        For EndIdx = 0 To Path.Length - 1
-            If Path(EndIdx) = "\" Then SlashCount += 1
-            If SlashCount = TargetCount Then Exit For
-        Next
-
-        Dim Root As String = Nothing
-
-        If SlashCount = TargetCount Then
-            If TargetCount = 1 Then EndIdx += 1  ' Keep the trailing \ on local drives
-            Root = Path.Substring(0, EndIdx)
-        Else
-            Root = ""
-        End If
-
-        If Not RootReachables.ContainsKey(Root) Then
-            RootReachables(Root) = IO.Directory.Exists(Root)
-        End If
-
-        Return RootReachables(Root)
-
     End Function
 
     Private Function FileInTopLevelFolders(Filename As String) As Boolean

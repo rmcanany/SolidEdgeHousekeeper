@@ -10,6 +10,8 @@ Public Class UtilsFileList
     Public Property ErrorLogger As HCErrorLogger
     Private Property ListOfColumns As List(Of PropertyColumn)
 
+    Private Property FoundFilePropCache As Dictionary(Of String, (Status As UtilsCommon.CheckSEFileConstants, FileInfo As IO.FileInfo))
+
 
     Public Sub New(_Form_Main As Form_Main)
         Me.FMain = _Form_Main
@@ -48,6 +50,10 @@ Public Class UtilsFileList
 
             Exit Sub
         End If
+
+        Me.FoundFilePropCache = New Dictionary(Of String,
+            (Status As UtilsCommon.CheckSEFileConstants, FileInfo As IO.FileInfo)
+            )(StringComparer.OrdinalIgnoreCase)
 
         Dim tmpFoundFiles As New List(Of String)
 
@@ -260,8 +266,6 @@ Public Class UtilsFileList
 
         Dim FoundFiles As IReadOnlyCollection(Of String) = Nothing
 
-        'FMain.ListViewFilesOutOfDate = False
-
         Dim ActiveExtensions As List(Of String) = GetActiveExtensions()
 
         If ActiveExtensions.Count = 0 Then
@@ -301,11 +305,9 @@ Public Class UtilsFileList
 
         ' Remove problem files
         If FoundFiles IsNot Nothing Then
-            If Not (Source.Tag.ToString = "Folder" OrElse Source.Tag.ToString = "Folders") Then
-                FoundFiles = RemoveProblemFiles(FoundFiles, SubLogger)
-                If CheckInterruptRequest() Then
-                    FoundFiles = Nothing
-                End If
+            FoundFiles = RemoveProblemFiles(FoundFiles, SubLogger)
+            If CheckInterruptRequest() Then
+                FoundFiles = Nothing
             End If
         End If
 
@@ -634,23 +636,26 @@ Public Class UtilsFileList
         Dim MissingFiles As New List(Of String)
 
         For Each Filename In FoundFiles
-            If Filename IsNot Nothing Then
-                If Not Filename.Trim = "" Then
-                    If UC.FilenameIsOK(Filename) Then
-                        If Not FMain.MoveMissingToExcluded Then
-                            If IO.File.Exists(Filename) Then
-                                tmpFoundFiles.Add(Filename)
-                            Else
-                                MissingFiles.Add(Filename)
-                            End If
-                        Else
-                            tmpFoundFiles.Add(Filename)
-                        End If
+
+            If Filename Is Nothing OrElse Filename.Trim = "" Then Continue For
+
+            Dim Result = UC.CheckSEFile(Filename, CheckExists:=True)
+            Select Case Result.Status
+                Case UtilsCommon.CheckSEFileConstants.OK
+                    FoundFilePropCache(Filename) = (Result.Status, Result.FileInfo)
+                    tmpFoundFiles.Add(Filename)
+                Case UtilsCommon.CheckSEFileConstants.FileNotFound,
+                     UtilsCommon.CheckSEFileConstants.PathTooLong,
+                     UtilsCommon.CheckSEFileConstants.RootNotReachable
+                    FoundFilePropCache(Filename) = (Result.Status, Result.FileInfo)
+                    If Not FMain.MoveMissingToExcluded Then
+                        MissingFiles.Add(Filename)
                     Else
-                        BadFilenames.Add(Filename)
+                        tmpFoundFiles.Add(Filename)
                     End If
-                End If
-            End If
+                Case Else
+                    BadFilenames.Add(Filename)
+            End Select
         Next
 
         If BadFilenames.Count > 0 Then
@@ -1241,24 +1246,33 @@ Public Class UtilsFileList
             FMain.StatusMessage = $"Updating List {System.IO.Path.GetFileName(FoundFile)}"
 
             If CheckInterruptRequest() Then
+                If ListViewFiles.Items.Count > 1000 Then FMain.ShowStatusNow($"Clearing {ListViewFiles.Items.Count} files from the list...")
                 ListViewFiles.Items.Clear()
                 ListViewFiles.EndUpdate()
                 Exit Sub
             End If
 
-            Dim tmpFinfo As IO.FileInfo = Nothing
-            Try
-                tmpFinfo = New IO.FileInfo(FoundFile)
-            Catch ex As Exception
-            End Try
+            Dim Status As UtilsCommon.CheckSEFileConstants
+            Dim FileInfo As IO.FileInfo = Nothing
+            If Me.FoundFilePropCache.ContainsKey(FoundFile) Then
+                Status = Me.FoundFilePropCache(FoundFile).Status
+                FileInfo = Me.FoundFilePropCache(FoundFile).FileInfo
+            Else
+                Dim Result = UC.CheckSEFile(FoundFile, CheckExists:=True)
+                FoundFilePropCache(FoundFile) = (Result.Status, Result.FileInfo)
+                Status = Result.Status
+                FileInfo = Result.FileInfo
+            End If
 
-            If tmpFinfo IsNot Nothing AndAlso tmpFinfo.Exists Then
+            Dim Tooltip As String = UC.CreateLVFilesTooltip(Status, FileInfo)
+
+            If Status = UtilsCommon.CheckSEFileConstants.OK Then
 
                 Dim tmpLVItem As New ListViewItem
 
                 tmpLVItem.BackColor = Color.White
 
-                tmpLVItem.Text = IO.Path.GetFileName(FoundFile)
+                tmpLVItem.Text = UC.GetFileName(FoundFile)
                 tmpLVItem.UseItemStyleForSubItems = False
                 tmpLVItem.SubItems.Add(IO.Path.GetDirectoryName(FoundFile))
 
@@ -1267,12 +1281,13 @@ Public Class UtilsFileList
                 tmpLVItem.Name = FoundFile
                 tmpLVItem.Group = ListViewFiles.Groups.Item(IO.Path.GetExtension(FoundFile).ToLower)
 
-                tmpLVItem.ToolTipText = tmpLVItem.Name & vbCrLf &
-                    "Size: " & (tmpFinfo.Length / 1024).ToString("0") & " KB" & vbCrLf &
-                    "Date created: " & tmpFinfo.CreationTime.ToShortDateString() & vbCrLf &
-                    "Date modified: " & tmpFinfo.LastWriteTime.ToShortDateString()
+                tmpLVItem.ToolTipText = $"{UC.GetFileName(tmpLVItem.Name)}{vbCrLf}{Tooltip}"
 
-                If tmpFinfo.IsReadOnly Then tmpLVItem.BackColor = Color.LightGray : tmpLVItem.SubItems.Item(1).BackColor = Color.LightGray '<----- setting the read-only backcolor
+                If FileInfo.IsReadOnly Then
+                    ' Set the read-only backcolor
+                    tmpLVItem.BackColor = Color.LightGray
+                    tmpLVItem.SubItems.Item(1).BackColor = Color.LightGray
+                End If
 
                 ListViewFiles.Items.Add(tmpLVItem)
 
@@ -1289,9 +1304,9 @@ Public Class UtilsFileList
                 tmpLVItem.ImageKey = "Error"
                 tmpLVItem.Tag = UC.GetExtension(FoundFile).ToLower 'Backup gruppo
                 tmpLVItem.Name = FoundFile
-                tmpLVItem.Group = ListViewFiles.Groups.Item("Excluded") 'ListViewFiles.Groups.Item(IO.Path.GetExtension(FoundFile).ToLower)
+                tmpLVItem.Group = ListViewFiles.Groups.Item("Excluded")
 
-                tmpLVItem.ToolTipText = "File not found"
+                tmpLVItem.ToolTipText = $"{UC.GetFileName(tmpLVItem.Name)}{vbCrLf}{Tooltip}"
 
                 tmpLVItem.ForeColor = Color.Red : tmpLVItem.SubItems.Item(1).ForeColor = Color.Red
 
