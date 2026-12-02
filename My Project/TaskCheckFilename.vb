@@ -122,9 +122,6 @@ Public Class TaskCheckFilename
     End Property
 
 
-    Private NewWay As Boolean = True
-
-
     Enum ControlNames
         PropertyFormula
         PropertyFormulaLabel

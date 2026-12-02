@@ -199,35 +199,6 @@ Public Class TaskRunExternalProgram
 
         ElseIf Extension = ".snp" Then
 
-            'Dim NewWay As Boolean = True
-
-            'If Not NewWay Then
-            '    'P = New Diagnostics.Process
-            '    'P.StartInfo.FileName = "powershell.exe"
-            '    'P.StartInfo.Arguments = String.Format("-command {1}{0}{1}", UPS.BuildSnippetFile(Me.ExternalProgram).Replace(" ", "` "), Chr(34))
-            '    'P.StartInfo.RedirectStandardError = True
-            '    'P.StartInfo.UseShellExecute = False
-            '    'If Me.HideConsoleWindow Then P.StartInfo.CreateNoWindow = True
-            '    'P.Start()
-            '    'PSError = P.StandardError.ReadToEnd
-
-            'Else
-
-            '    'Dim ScriptList As List(Of String) = System.IO.File.ReadAllLines(UPS.BuildSnippetFile(Me.ExternalProgram)).ToList
-
-            '    'Dim ScriptText As String = ""
-            '    'For Each s As String In ScriptList
-            '    '    ScriptText = $"{ScriptText}{vbCrLf}{s}"
-            '    'Next
-
-            '    'Try
-            '    '    PSError = UPS.RunScript(ScriptText)
-            '    'Catch ex As Exception
-            '    '    PSError = ex.Message
-            '    'End Try
-
-            'End If
-
             Dim UPS As New UtilsPowerShell
 
             Try

@@ -151,7 +151,6 @@ Public Class TaskUpdateDrawingStylesFromTemplate
 
     Private Property ContextMenuStrip1 As ContextMenuStrip
     Private Property DGVRow As Integer
-    Private Property NewWay As Boolean = True
 
 
     Enum ControlNames
@@ -498,10 +497,6 @@ Public Class TaskUpdateDrawingStylesFromTemplate
                 DocStyleNamesInUse.Add(tmpDim.Style.Name)
             End If
         Next
-        'Dim NewWay As Boolean = True
-        'If NewWay Then
-        '    Dim i = 0
-        'End If
 
         Dim DocDimensionStyles As SolidEdgeFrameworkSupport.DimensionStyles
         DocDimensionStyles = CType(tmpSEDoc.DimensionStyles, SolidEdgeFrameworkSupport.DimensionStyles)
@@ -940,18 +935,11 @@ Public Class TaskUpdateDrawingStylesFromTemplate
         tmpTLPOptions.SetColumnSpan(CheckBox, 2)
         ControlsDict(CheckBox.Name) = CheckBox
 
-        If Not NewWay Then
-            CheckBox.Checked = False
-            CheckBox.Visible = False
-        End If
-
         RowIndex += 1
 
         CheckBox = FormatOptionsCheckBox(ControlNames.UseConfigurationPageTemplates.ToString, "Use configuration page templates")
 
-        If NewWay Then
-            CheckBox.Padding = New Padding(Me.ControlIndent, 0, 0, 0)
-        End If
+        CheckBox.Padding = New Padding(Me.ControlIndent, 0, 0, 0)
 
         AddHandler CheckBox.CheckedChanged, AddressOf CheckBoxOptions_Check_Changed
         tmpTLPOptions.Controls.Add(CheckBox, 0, RowIndex)
@@ -1348,10 +1336,8 @@ Public Class TaskUpdateDrawingStylesFromTemplate
 
         HelpString += vbCrLf + vbCrLf + "**Options**"
 
-        If NewWay Then
-            HelpString += vbCrLf + "- **Select template by file property:** Tells the program to select different templates "
-            HelpString += "based on a property in the file.  "
-        End If
+        HelpString += vbCrLf + "- **Select template by file property:** Tells the program to select different templates "
+        HelpString += "based on a property in the file.  "
 
         HelpString += vbCrLf + "- **Dft Template:** Drawing that contains the desired styles and background sheets. "
 
@@ -1362,21 +1348,19 @@ Public Class TaskUpdateDrawingStylesFromTemplate
         HelpString += "Right-click the textbox and choose insert/edit expression.  "
         HelpString += "See the [<ins>**Edit Properties Help Topic**</ins>](#edit-properties) for details on using them.  "
 
-        If NewWay Then
-            HelpString += vbCrLf + "  - A third way is to enable the aforementioned `Select template by file property`.  "
-            HelpString += "In that case, a table is presented that holds the properties, values to match, and template names.  "
-            HelpString += "Right-click a row on the table to open the editor.  "
-            HelpString += "(Note the other row commands on the shortcut.)  "
+        HelpString += vbCrLf + "  - A third way is to enable the aforementioned `Select template by file property`.  "
+        HelpString += "In that case, a table is presented that holds the properties, values to match, and template names.  "
+        HelpString += "Right-click a row on the table to open the editor.  "
+        HelpString += "(Note the other row commands on the shortcut.)  "
 
-            HelpString += vbCrLf + "![UpdateDrawingStylesFromTemplate](My%20Project/media/task_update_drawing_styles_from_template_property_option.png)"
+        HelpString += vbCrLf + "![UpdateDrawingStylesFromTemplate](My%20Project/media/task_update_drawing_styles_from_template_property_option.png)"
 
-            HelpString += vbCrLf + "Choose the `property` with the button provided.  For flexibility, it supports property formulas, "
-            HelpString += "for example `%{System.Template} -- %{Custom.Process|R1}`.  "
-            HelpString += "The `value` field is plain text.  In the example, it might be `Normal.dft -- DIECAST`.  "
-            HelpString += "Choose the `template` using the button provided.  "
+        HelpString += vbCrLf + "Choose the `property` with the button provided.  For flexibility, it supports property formulas, "
+        HelpString += "for example `%{System.Template} -- %{Custom.Process|R1}`.  "
+        HelpString += "The `value` field is plain text.  In the example, it might be `Normal.dft -- DIECAST`.  "
+        HelpString += "Choose the `template` using the button provided.  "
 
-            HelpString += vbCrLf + "To specify a `default template`, in the case no match is found, set the last `value` in the table to `*` (asterisk).  "
-        End If
+        HelpString += vbCrLf + "To specify a `default template`, in the case no match is found, set the last `value` in the table to `*` (asterisk).  "
 
         HelpString += vbCrLf + "- **Update Drawing Border:** Replace the drawing border in the file with one of the same name in the template. "
         HelpString += vbCrLf + "  - **If no matching name: Match by sheet size:** "
