@@ -3,8 +3,6 @@
 Public Class TaskUpdateBlocks
     Inherits Task
 
-    Private NewWay As Boolean = True
-
     Private _BlockLibrary As String
     Public Property BlockLibrary As String
         Get
@@ -653,11 +651,7 @@ Public Class TaskUpdateBlocks
                             DocBlock = tmpSEDoc.Blocks.CopyBlock(LibraryBlock)
 
                             ' Add occurrences on SEDoc sheets at locations to match those in the library
-                            If Not Me.NewWay Then
-                                AddBlockOccurrences(BlockLibraryDoc, LibraryBlock, tmpSEDoc, DocBlock)
-                            Else
-                                AddBlockOccurrences2(BlockLibraryDoc, LibraryBlock, tmpSEDoc, DocBlock)
-                            End If
+                            AddBlockOccurrences2(BlockLibraryDoc, LibraryBlock, tmpSEDoc, DocBlock)
                         Catch ex As Exception
                             TaskLogger.AddMessage($"Unable to add '{LibraryBlockName}'.  Exception: {ex.Message}")
                         End Try
@@ -674,11 +668,7 @@ Public Class TaskUpdateBlocks
                             SEApp.DoIdle()
 
                             ' Add occurrences on SEDoc sheets at locations to match those in the library
-                            If Not Me.NewWay Then
-                                AddBlockOccurrences(BlockLibraryDoc, LibraryBlock, tmpSEDoc, DocBlock)
-                            Else
-                                AddBlockOccurrences2(BlockLibraryDoc, LibraryBlock, tmpSEDoc, DocBlock)
-                            End If
+                            AddBlockOccurrences2(BlockLibraryDoc, LibraryBlock, tmpSEDoc, DocBlock)
 
                         Catch ex As Exception
                             Dim s = $"Unable to replace '{tmpDocBlockName}' with '{LibraryBlockName}'.  Exception: {ex.Message}"
@@ -1008,59 +998,6 @@ Public Class TaskUpdateBlocks
     End Function
 
 
-    Private Sub AddBlockOccurrences(
-        BlockLibraryDoc As SolidEdgeDraft.DraftDocument,
-        LibraryBlock As SolidEdgeDraft.Block,
-        SEDoc As SolidEdgeDraft.DraftDocument,
-        DocBlock As SolidEdgeDraft.Block)
-
-        Dim LibrarySheetDict As New Dictionary(Of String, SolidEdgeDraft.Sheet)
-        For Each LibrarySheet As SolidEdgeDraft.Sheet In BlockLibraryDoc.Sheets
-            LibrarySheetDict(LibrarySheet.Name) = LibrarySheet
-        Next
-
-        Dim DocSheetDict As New Dictionary(Of String, SolidEdgeDraft.Sheet)
-        For Each DocSheet As SolidEdgeDraft.Sheet In SEDoc.Sheets
-            DocSheetDict(DocSheet.Name) = DocSheet
-        Next
-
-        For Each LibrarySheetName As String In LibrarySheetDict.Keys
-
-            ' Does the LibrarySheet contain any of the block occurrence we're looking for?
-            For Each LibraryBlockOccurrence As SolidEdgeDraft.BlockOccurrence In LibrarySheetDict(LibrarySheetName).BlockOccurrences
-                If LibraryBlockOccurrence.Block Is LibraryBlock Then
-                    ' Found one.  Does SEDoc have a sheet with the same name?
-                    If DocSheetDict.Keys.Contains(LibrarySheetName) Then
-
-                        ' Set parameters from the library occurrence and add.
-                        Dim DocSheet As SolidEdgeDraft.Sheet = DocSheetDict(LibrarySheetName)
-                        Try
-                            Dim XOrigin As Double
-                            Dim YOrigin As Double
-                            LibraryBlockOccurrence.GetOrigin(XOrigin, YOrigin)
-                            Dim BlockViewName As Object = LibraryBlockOccurrence.BlockView.Name
-                            Dim Scale As Object = LibraryBlockOccurrence.ScaleFactor
-                            Dim Rotation As Object = LibraryBlockOccurrence.RotationAngle
-
-                            ' ###### TODO: Check for a duplicate block ######
-                            DocSheet.BlockOccurrences.Add(DocBlock.Name, XOrigin, YOrigin, BlockViewName, Scale, Rotation)
-
-                        Catch ex As Exception
-                            TaskLogger.AddMessage($"Unable to add {LibraryBlock.Name} to {DocSheet.Name}.  Exception: {ex.Message}")
-                        End Try
-                    Else
-                        If Me.ReportMissingSheet Then
-                            TaskLogger.AddMessage($"Library has '{LibraryBlock.Name}' on sheet '{LibrarySheetName}'.  Document does not have a sheet with that name.")
-                        End If
-                    End If
-
-                End If
-            Next
-        Next
-
-    End Sub
-
-
     Public Sub UpdateDGVSize(DGV As DataGridView)
         DGV.Height = (DGV.Rows(0).Height + 1) * (DGV.Rows.Count + 2)
     End Sub
@@ -1371,9 +1308,7 @@ Public Class TaskUpdateBlocks
                 End If
 
                 If Not (Me.WSAddByName Or Me.WSAddByOrder Or Me.WSAddToAll) Then
-                    If NewWay Then
-                        ErrorLogger.AddMessage("Select a working sheet option")
-                    End If
+                    ErrorLogger.AddMessage("Select a working sheet option")
                 End If
 
             End If
@@ -1575,19 +1510,15 @@ Public Class TaskUpdateBlocks
 
                 CType(ControlsDict(ControlNames.ReportMissingSheet.ToString), CheckBox).Visible = Me.AddBlocks
 
-                If NewWay Then
-                    CType(ControlsDict(ControlNames.WorkingSheetLabel.ToString), Label).Visible = Me.AddBlocks
-                    CType(ControlsDict(ControlNames.WSAddByName.ToString), CheckBox).Visible = Me.AddBlocks
-                    CType(ControlsDict(ControlNames.WSAddByOrder.ToString), CheckBox).Visible = Me.AddBlocks
-                    CType(ControlsDict(ControlNames.WSAddToAll.ToString), CheckBox).Visible = Me.AddBlocks
+                CType(ControlsDict(ControlNames.WorkingSheetLabel.ToString), Label).Visible = Me.AddBlocks
+                CType(ControlsDict(ControlNames.WSAddByName.ToString), CheckBox).Visible = Me.AddBlocks
+                CType(ControlsDict(ControlNames.WSAddByOrder.ToString), CheckBox).Visible = Me.AddBlocks
+                CType(ControlsDict(ControlNames.WSAddToAll.ToString), CheckBox).Visible = Me.AddBlocks
 
-                    CType(ControlsDict(ControlNames.BackgroundSheetLabel.ToString), Label).Visible = Me.AddBlocks
-                    CType(ControlsDict(ControlNames.BSAddByName.ToString), CheckBox).Visible = Me.AddBlocks
-                    CType(ControlsDict(ControlNames.BSAddBySize.ToString), CheckBox).Visible = Me.AddBlocks
-                    CType(ControlsDict(ControlNames.BSRename.ToString), CheckBox).Visible = Me.AddBlocks
-
-                End If
-
+                CType(ControlsDict(ControlNames.BackgroundSheetLabel.ToString), Label).Visible = Me.AddBlocks
+                CType(ControlsDict(ControlNames.BSAddByName.ToString), CheckBox).Visible = Me.AddBlocks
+                CType(ControlsDict(ControlNames.BSAddBySize.ToString), CheckBox).Visible = Me.AddBlocks
+                CType(ControlsDict(ControlNames.BSRename.ToString), CheckBox).Visible = Me.AddBlocks
 
                 CType(ControlsDict(ControlNames.AddBlocksDGV.ToString), DataGridView).Width = TaskOptionsTLP.Width - 5
 
