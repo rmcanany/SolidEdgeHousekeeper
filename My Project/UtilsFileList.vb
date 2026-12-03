@@ -189,7 +189,7 @@ Public Class UtilsFileList
 
         End If
 
-        If GroupTags.Contains("ActiveFile") Or GroupTags.Contains("ActiveFiles") Then
+        If GroupTags.Contains("ActiveFile") OrElse GroupTags.Contains("ActiveFiles") Then
 
             If GroupTags.Where(Function(t) t = "ActiveFile").Count > 1 Then
                 StartLogger.AddMessage("Only one Active File entry is allowed. Please delete the extras to proceed.")
@@ -526,7 +526,6 @@ Public Class UtilsFileList
         ByRef DirectoriesList As List(Of String),
         SubLogger As Logger)
 
-        'Dim SubDirectory As String = ""
         Try
 
             Dim tmpList As String() = IO.Directory.GetDirectories(Path, "*.*", IO.SearchOption.TopDirectoryOnly)
@@ -534,7 +533,6 @@ Public Class UtilsFileList
             DirectoriesList.AddRange(tmpList)
 
             'Loop  over sub-directories
-            'For Each subDirectory As String In IO.Directory.GetDirectories(Path, "*.*", IO.SearchOption.TopDirectoryOnly)
             For Each SubDirectory As String In tmpList
 
                 Me.GetMyDirectories(SubDirectory, DirectoriesList, SubLogger)
@@ -570,31 +568,19 @@ Public Class UtilsFileList
         If ListViewFiles.SelectedItems.Count > 0 Then
             For i As Integer = 0 To ListViewFiles.SelectedItems.Count - 1
                 Filename = ListViewFiles.SelectedItems.Item(i).Name
-                If System.IO.Path.GetExtension(Filename).ToLower = FileExtension Or FileExtension = "*.*" Then
+                If System.IO.Path.GetExtension(Filename).ToLower = FileExtension OrElse FileExtension = "*.*" Then
                     FoundFilesList.Add(Filename)
                 End If
             Next
         Else
-            'Dim ProcessLast As New List(Of String)  ' Trying to process top level assy last
-
             For i As Integer = 0 To ListViewFiles.Items.Count - 1
                 Filename = ListViewFiles.Items(i).Name
-                If System.IO.Path.GetExtension(Filename).ToLower = FileExtension Or FileExtension = "*.*" Then
+                If System.IO.Path.GetExtension(Filename).ToLower = FileExtension OrElse FileExtension = "*.*" Then
                     If ListViewFiles.Items(i).Group.Name <> "Excluded" Then
-                        'If ListViewFiles.Items(i).Group.Name = "Sources" Then
-                        '    ProcessLast.Add(Filename)
-                        'Else
-                        '    FoundFilesList.Add(Filename)
-                        'End If
                         FoundFilesList.Add(Filename)
                     End If
                 End If
             Next
-
-            'For Each Filename In ProcessLast
-            '    FoundFilesList.Add(Filename)
-            'Next
-
         End If
 
         Return FoundFilesList
@@ -1217,7 +1203,7 @@ Public Class UtilsFileList
 
             Dim HasColumnsToProcess As Boolean = False
             For Each PropColumn In Me.ListOfColumns
-                If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
+                If Not (PropColumn.Name = "Name" OrElse PropColumn.Name = "Path") Then
                     If PropColumn.Visible Then
                         HasColumnsToProcess = True
                         Exit For
@@ -1321,7 +1307,7 @@ Public Class UtilsFileList
 
         For Each PropColumn In Me.ListOfColumns
 
-            If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
+            If Not (PropColumn.Name = "Name" OrElse PropColumn.Name = "Path") Then
                 ListViewFiles.Columns.Add(PropColumn.Name, 0)
                 If PropColumn.Visible Then ListViewFiles.Columns.Item(ListViewFiles.Columns.Count - 1).Width = PropColumn.Width
             ElseIf PropColumn.Name = "Name" Then
@@ -1355,7 +1341,7 @@ Public Class UtilsFileList
 
             Dim HasColumnsToProcess As Boolean = False
             For Each PropColumn In Me.ListOfColumns
-                If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
+                If Not (PropColumn.Name = "Name" OrElse PropColumn.Name = "Path") Then
                     If PropColumn.Visible Then
                         HasColumnsToProcess = True
                         Exit For
@@ -1384,7 +1370,7 @@ Public Class UtilsFileList
                     Try
                         'Adding extra properties data if needed
                         For Each PropColumn In Me.ListOfColumns
-                            If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
+                            If Not (PropColumn.Name = "Name" OrElse PropColumn.Name = "Path") Then
 
                                 Dim PropValue As String = Nothing
                                 Dim tmpColor As Color = LVItem.BackColor 'Color.White ####### Changed to reflect the file read-only backcolor
@@ -1414,7 +1400,7 @@ Public Class UtilsFileList
                                         tmpColor = Color.Gainsboro '<---------- Properties not present
                                     End If
 
-                                    If IsReadOnly Or tmpIsReadOnly Then tmpColor = Color.LightGray
+                                    If IsReadOnly OrElse tmpIsReadOnly Then tmpColor = Color.LightGray
 
                                 End If
 
@@ -1469,7 +1455,7 @@ Public Class UtilsFileList
             Dim ListViewFilesLUT As Dictionary(Of String, List(Of Integer)) = BuildListViewFilesLUT()
 
             Dim Threads As Integer
-            If Environment.ProcessorCount = 1 Or Not CanRunParallel() Then
+            If Environment.ProcessorCount = 1 OrElse Not CanRunParallel() Then
                 Threads = 1
             Else
                 Threads = Math.Min(8, Environment.ProcessorCount - 1)
@@ -1520,23 +1506,23 @@ Public Class UtilsFileList
             tmpLVItem.UseItemStyleForSubItems = False
 
             If Results.Keys.Count < 2 Then  ' ResultsDict only has one key, "Filename", if Try/Catch on SSDoc fails.
-                For Each PropCol In Me.ListOfColumns
-                    If PropCol.Name = "Name" Or PropCol.Name = "Path" Then Continue For
+                For Each PropColumn In Me.ListOfColumns
+                    If PropColumn.Name = "Name" OrElse PropColumn.Name = "Path" Then Continue For
 
                     tmpLVItem.SubItems.Add("** Error **", Color.Black, Color.LightPink, tmpLVItem.Font)
                 Next
                 Continue For
             End If
 
-            For Each PropCol In Me.ListOfColumns
+            For Each PropColumn In Me.ListOfColumns
                 Dim PropValue As String = Nothing
                 Dim tmpColor As Color = tmpLVItem.BackColor
 
-                If PropCol.Name = "Name" Or PropCol.Name = "Path" Then Continue For
+                If PropColumn.Name = "Name" OrElse PropColumn.Name = "Path" Then Continue For
 
-                If PropCol.Visible Then
+                If PropColumn.Visible Then
 
-                    PropValue = Results(PropCol.Name)
+                    PropValue = Results(PropColumn.Name)
 
                     If PropValue Is Nothing Then
                         tmpColor = Color.Gainsboro
@@ -1544,7 +1530,7 @@ Public Class UtilsFileList
 
                     Dim IsReadOnly As Boolean = tmpLVItem.SubItems(0).BackColor = Color.LightGray
 
-                    If IsReadOnly Or CBool(Results($"{PropCol.Name}:IsExposedVariable")) Then
+                    If IsReadOnly OrElse CBool(Results($"{PropColumn.Name}:IsExposedVariable")) Then
                         tmpColor = Color.LightGray
                     End If
                 End If
@@ -1580,32 +1566,27 @@ Public Class UtilsFileList
 
         Dim UC As New UtilsCommon
 
-        For Each PropCol As PropertyColumn In Me.ListOfColumns
+        For Each PropColumn As PropertyColumn In Me.ListOfColumns
 
-            If (PropCol.Name = "Name" Or PropCol.Name = "Path" Or Not PropCol.Visible) Then Continue For
+            If (PropColumn.Name = "Name" OrElse PropColumn.Name = "Path" OrElse Not PropColumn.Visible) Then Continue For
 
             Dim PropValue As String = Nothing
             Try
                 Dim tmpErrorLogger As New Logger("tmpLogger", Nothing)
-                PropValue = SSDoc.SubstitutePropertyFormulas(PropCol.Formula, tmpErrorLogger)
+                PropValue = SSDoc.SubstitutePropertyFormulas(PropColumn.Formula, tmpErrorLogger)
             Catch ex As Exception
             End Try
 
-            'If PropValue IsNot Nothing Then
-            '    ResultsDict(PropCol.Name) = PropValue
-            'Else
-            '    ResultsDict(PropCol.Name) = "Nothing"
-            'End If
-            ResultsDict(PropCol.Name) = PropValue
+            ResultsDict(PropColumn.Name) = PropValue
 
             If Not IO.Path.GetExtension(Filename).ToLower = ".dft" Then
                 Try
-                    ResultsDict($"{PropCol.Name}:IsExposedVariable") = CStr(SSDoc.IsExposedVariable(UC.PropNameFromFormula(PropCol.Formula)))
+                    ResultsDict($"{PropColumn.Name}:IsExposedVariable") = CStr(SSDoc.IsExposedVariable(UC.PropNameFromFormula(PropColumn.Formula)))
                 Catch ex As Exception
-                    ResultsDict($"{PropCol.Name}:IsExposedVariable") = "False"
+                    ResultsDict($"{PropColumn.Name}:IsExposedVariable") = "False"
                 End Try
             Else
-                ResultsDict($"{PropCol.Name}:IsExposedVariable") = "False"
+                ResultsDict($"{PropColumn.Name}:IsExposedVariable") = "False"
             End If
 
         Next
@@ -1695,7 +1676,7 @@ Public Class UtilsFileList
 
             If Not PropColumn.Visible Then Continue For
 
-            If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
+            If Not (PropColumn.Name = "Name" OrElse PropColumn.Name = "Path") Then
                 If UC.PropSetFromFormula(PropColumn.Formula).ToLower = "server" Then
                     Proceed = False
                     Exit For
@@ -1718,7 +1699,7 @@ Public Class UtilsFileList
 
             If Not PropColumn.Visible Then Continue For
 
-            If Not PropColumn.Name = "Name" AndAlso Not PropColumn.Name = "Path" Then
+            If Not (PropColumn.Name = "Name" OrElse PropColumn.Name = "Path") Then
                 Proceed = True
                 Exit For
             End If
