@@ -1591,9 +1591,10 @@ Public Class TaskUpdateBlocks
                     TextBox.Text = Me.BlockLibrary
 
                     If Not Me.StructuredStorageEdit Then
-                        ' TODO: Pretty sure this can't happen now.  Need to check.
+                        ' This is handled with the update button in FormBlockLibraryBlockNames.
                     Else
-
+                        ' This pre-populates the known blocks so the user doesn't have to manually update.
+                        ' They can still run the update if something changed after the block library was selected.
                         Dim SSDoc As HCStructuredStorageDoc = Nothing
                         Try
                             SSDoc = New HCStructuredStorageDoc(Me.BlockLibrary, _OpenReadWrite:=False)

@@ -100,8 +100,7 @@ Public Class UtilsTopLevelAssembly
             End If
         Next
 
-        ''###### Report problem files ######
-
+        '###### Report problem files ######
         ReportProblemFiles()
 
         Dim DraftsNotOpened As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)

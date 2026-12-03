@@ -162,12 +162,12 @@ Public Class UtilsFileList
         End If
 
         If GroupTags.Contains("asm") Then
-            If (FMain.TLABottomUp) And (Not FileIO.FileSystem.FileExists(FMain.FastSearchScopeFilename)) Then
+            If (FMain.TLABottomUp) AndAlso (Not FileIO.FileSystem.FileExists(FMain.FastSearchScopeFilename)) Then
                 msg = "Fast search scope file not found.  Set it on the Configuration Tab -- Top Level Assembly Page."
                 StartLogger.AddMessage(msg)
             End If
 
-            If (FMain.TLATopDown) And (Not FileIO.FileSystem.FileExists(FMain.LinkManagementFilename)) Then
+            If (FMain.TLATopDown) AndAlso (Not FileIO.FileSystem.FileExists(FMain.LinkManagementFilename)) Then
                 msg = "LinkMgmt.txt file not found.  Set it on the Configuration Tab -- Top Level Assembly Page."
                 StartLogger.AddMessage(msg)
             End If
@@ -199,7 +199,7 @@ Public Class UtilsFileList
                 StartLogger.AddMessage("Only one Active Files entry is allowed. Please delete the extras to proceed.")
             End If
 
-            If GroupTags.Contains("ActiveFile") And GroupTags.Contains("ActiveFiles") Then
+            If GroupTags.Contains("ActiveFile") AndAlso GroupTags.Contains("ActiveFiles") Then
                 StartLogger.AddMessage("Cannot process an Active File AND Active Files.  Please delete one or the other.")
             End If
 
@@ -1163,7 +1163,7 @@ Public Class UtilsFileList
             FMain.SortRandomSampleFraction = Fraction.ToString(System.Globalization.CultureInfo.InvariantCulture)
             SubLogger.AddMessage($"Could not parse random sample sort fraction '{FractionString}'.  It was reset to 0.1.")
         Else
-            If Not (Fraction > 0 And Fraction <= 1) Then
+            If Not (Fraction > 0 AndAlso Fraction <= 1) Then
                 Fraction = 0.1
                 FMain.SortRandomSampleFraction = Fraction.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 SubLogger.AddMessage($"Random sample sort fraction out of range '{FractionString}'.  It was reset to 0.1.")
@@ -1213,11 +1213,11 @@ Public Class UtilsFileList
 
         ' ###### User input for displaying file properties for a large number of files.
 
-        If (Me.ListOfColumns.Count > 2) And (FoundFiles.Count > 1000) Then
+        If (Me.ListOfColumns.Count > 2) AndAlso (FoundFiles.Count > 1000) Then
 
             Dim HasColumnsToProcess As Boolean = False
             For Each PropColumn In Me.ListOfColumns
-                If PropColumn.Name <> "Name" And PropColumn.Name <> "Path" Then
+                If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
                     If PropColumn.Visible Then
                         HasColumnsToProcess = True
                         Exit For
@@ -1266,52 +1266,38 @@ Public Class UtilsFileList
 
             Dim Tooltip As String = UC.CreateLVFilesTooltip(Status, FileInfo)
 
+            Dim tmpLVItem As New ListViewItem
+
+            tmpLVItem.BackColor = Color.White
+
+            tmpLVItem.Text = UC.GetFileName(FoundFile)
+            tmpLVItem.UseItemStyleForSubItems = False
+            tmpLVItem.SubItems.Add(UC.GetDirectoryName(FoundFile))
+
+            tmpLVItem.Tag = UC.GetExtension(FoundFile).ToLower 'Backup gruppo
+            tmpLVItem.Name = FoundFile
+
+            tmpLVItem.ToolTipText = $"{UC.GetFileName(tmpLVItem.Name)}{vbCrLf}{Tooltip}"
+
             If Status = UtilsCommon.CheckSEFileConstants.OK Then
-
-                Dim tmpLVItem As New ListViewItem
-
-                tmpLVItem.BackColor = Color.White
-
-                tmpLVItem.Text = UC.GetFileName(FoundFile)
-                tmpLVItem.UseItemStyleForSubItems = False
-                tmpLVItem.SubItems.Add(IO.Path.GetDirectoryName(FoundFile))
-
                 tmpLVItem.ImageKey = "Unchecked"
-                tmpLVItem.Tag = IO.Path.GetExtension(FoundFile).ToLower 'Backup gruppo
-                tmpLVItem.Name = FoundFile
-                tmpLVItem.Group = ListViewFiles.Groups.Item(IO.Path.GetExtension(FoundFile).ToLower)
-
-                tmpLVItem.ToolTipText = $"{UC.GetFileName(tmpLVItem.Name)}{vbCrLf}{Tooltip}"
+                tmpLVItem.Group = ListViewFiles.Groups.Item(UC.GetExtension(FoundFile).ToLower)
 
                 If FileInfo.IsReadOnly Then
                     ' Set the read-only backcolor
                     tmpLVItem.BackColor = Color.LightGray
                     tmpLVItem.SubItems.Item(1).BackColor = Color.LightGray
                 End If
-
-                ListViewFiles.Items.Add(tmpLVItem)
-
             Else
-                ' Trying to add a file that does not exist
-                Dim tmpLVItem As New ListViewItem
-
-                tmpLVItem.BackColor = Color.White
-
-                tmpLVItem.Text = UC.GetFileName(FoundFile)
-                tmpLVItem.UseItemStyleForSubItems = False
-                tmpLVItem.SubItems.Add(UC.GetDirectoryName(FoundFile))
-
                 tmpLVItem.ImageKey = "Error"
-                tmpLVItem.Tag = UC.GetExtension(FoundFile).ToLower 'Backup gruppo
-                tmpLVItem.Name = FoundFile
                 tmpLVItem.Group = ListViewFiles.Groups.Item("Excluded")
 
-                tmpLVItem.ToolTipText = $"{UC.GetFileName(tmpLVItem.Name)}{vbCrLf}{Tooltip}"
+                tmpLVItem.ForeColor = Color.Red
+                tmpLVItem.SubItems.Item(1).ForeColor = Color.Red
 
-                tmpLVItem.ForeColor = Color.Red : tmpLVItem.SubItems.Item(1).ForeColor = Color.Red
-
-                ListViewFiles.Items.Add(tmpLVItem)
             End If
+
+            ListViewFiles.Items.Add(tmpLVItem)
 
             NumProcessed += 1
         Next
@@ -1333,22 +1319,22 @@ Public Class UtilsFileList
 
     Private Sub CreateColumns()
 
-        For Each PropName In Me.ListOfColumns
+        For Each PropColumn In Me.ListOfColumns
 
-            If PropName.Name <> "Name" And PropName.Name <> "Path" Then
-                ListViewFiles.Columns.Add(PropName.Name, 0)
-                If PropName.Visible Then ListViewFiles.Columns.Item(ListViewFiles.Columns.Count - 1).Width = PropName.Width
-            ElseIf PropName.Name = "Name" Then
-                If Not PropName.Visible Then
+            If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
+                ListViewFiles.Columns.Add(PropColumn.Name, 0)
+                If PropColumn.Visible Then ListViewFiles.Columns.Item(ListViewFiles.Columns.Count - 1).Width = PropColumn.Width
+            ElseIf PropColumn.Name = "Name" Then
+                If Not PropColumn.Visible Then
                     ListViewFiles.Columns.Item(0).Width = 0
                 Else
-                    ListViewFiles.Columns.Item(0).Width = PropName.Width
+                    ListViewFiles.Columns.Item(0).Width = PropColumn.Width
                 End If
-            ElseIf PropName.Name = "Path" Then
-                If Not PropName.Visible Then
+            ElseIf PropColumn.Name = "Path" Then
+                If Not PropColumn.Visible Then
                     ListViewFiles.Columns.Item(1).Width = 0
                 Else
-                    ListViewFiles.Columns.Item(1).Width = PropName.Width
+                    ListViewFiles.Columns.Item(1).Width = PropColumn.Width
                 End If
             End If
 
@@ -1365,12 +1351,11 @@ Public Class UtilsFileList
         'Dim y = LVItem.GetBounds(ItemBoundsPortion.Entire)
         'Dim z = FMain.ListViewFiles.ClientRectangle
 
-        'If (LVItem.Group.Name <> "Sources") And (Me.ListOfColumns.Count > 2) Then
         If (Me.ListOfColumns.Count > 2) Then
 
             Dim HasColumnsToProcess As Boolean = False
             For Each PropColumn In Me.ListOfColumns
-                If PropColumn.Name <> "Name" And PropColumn.Name <> "Path" Then
+                If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
                     If PropColumn.Visible Then
                         HasColumnsToProcess = True
                         Exit For
@@ -1399,7 +1384,7 @@ Public Class UtilsFileList
                     Try
                         'Adding extra properties data if needed
                         For Each PropColumn In Me.ListOfColumns
-                            If PropColumn.Name <> "Name" And PropColumn.Name <> "Path" Then
+                            If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
 
                                 Dim PropValue As String = Nothing
                                 Dim tmpColor As Color = LVItem.BackColor 'Color.White ####### Changed to reflect the file read-only backcolor
@@ -1706,16 +1691,16 @@ Public Class UtilsFileList
 
         Dim UC As New UtilsCommon
 
-        For Each PropCol As PropertyColumn In Me.ListOfColumns
+        For Each PropColumn As PropertyColumn In Me.ListOfColumns
 
-            If Not PropCol.Visible Then Continue For
+            If Not PropColumn.Visible Then Continue For
 
-            If PropCol.Name <> "Name" And PropCol.Name <> "Path" Then
-                If UC.PropSetFromFormula(PropCol.Formula).ToLower = "server" Then
+            If PropColumn.Name <> "Name" AndAlso PropColumn.Name <> "Path" Then
+                If UC.PropSetFromFormula(PropColumn.Formula).ToLower = "server" Then
                     Proceed = False
                     Exit For
                 End If
-                If Not UC.ModelIdxFromFormula(PropCol.Formula) = 0 Then
+                If Not UC.ModelIdxFromFormula(PropColumn.Formula) = 0 Then
                     Proceed = False
                     Exit For
                 End If
@@ -1729,11 +1714,11 @@ Public Class UtilsFileList
     Private Function HasPropertiesToProcess() As Boolean
         Dim Proceed As Boolean = False
 
-        For Each PropCol As PropertyColumn In Me.ListOfColumns
+        For Each PropColumn As PropertyColumn In Me.ListOfColumns
 
-            If Not PropCol.Visible Then Continue For
+            If Not PropColumn.Visible Then Continue For
 
-            If Not PropCol.Name = "Name" And Not PropCol.Name = "Path" Then
+            If Not PropColumn.Name = "Name" AndAlso Not PropColumn.Name = "Path" Then
                 Proceed = True
                 Exit For
             End If
