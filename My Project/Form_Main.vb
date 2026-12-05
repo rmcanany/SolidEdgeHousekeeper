@@ -1221,7 +1221,6 @@ Public Class Form_Main
 
         Me.HCDebugLogger = New HCErrorLogger("Housekeeper")
         Dim StartupLogger As Logger = Me.HCDebugLogger.AddFile("Startup")
-        StartupLogger.AddTimestamps(True)
 
         '###### INITIALIZE PREFERENCES IF NEEDED ######
 
