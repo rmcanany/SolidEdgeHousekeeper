@@ -3548,10 +3548,13 @@ Public Class Form_Main
 
     Private Sub BT_DeleteCLBItem_Click(sender As Object, e As EventArgs) Handles BT_DeleteCLBItem.Click
 
-        ListViewFiles.Columns.RemoveAt(CInt(BT_DeleteCLBItem.Tag))
-        CLB_Properties.Items.RemoveAt(CInt(BT_DeleteCLBItem.Tag))
+        Dim Idx As Integer = CInt(BT_DeleteCLBItem.Tag)
 
-        Me.ListOfColumns.RemoveAt(CInt(BT_DeleteCLBItem.Tag))
+        ' A column added since the panel opened isn't in the ListView yet.  It's created when the panel closes.
+        If Idx < ListViewFiles.Columns.Count Then ListViewFiles.Columns.RemoveAt(Idx)
+        CLB_Properties.Items.RemoveAt(Idx)
+
+        Me.ListOfColumns.RemoveAt(Idx)
 
     End Sub
 
