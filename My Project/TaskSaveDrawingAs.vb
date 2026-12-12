@@ -252,7 +252,7 @@ Public Class TaskSaveDrawingAs
         Me.WatermarkScale = 1
         Me.PDFPerSheetSuppressSheetname = False
 
-        Me.PropertiesData = New HCPropertiesData
+        Me.PropertiesData = New HCPropertiesData("Housekeeper")
     End Sub
 
 

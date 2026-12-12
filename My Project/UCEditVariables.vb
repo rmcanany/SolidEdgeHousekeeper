@@ -149,11 +149,13 @@ Public Class UCEditVariables
         Dim TextBox = CType(ContextMenuStrip1.SourceControl, TextBox)
         Dim CaretPosition = TextBox.SelectionStart
 
-        Dim FPP As New FormPropertyPicker
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Form_Main.PropertiesData
 
         FPP.ShowDialog()
 
         If FPP.DialogResult = DialogResult.OK Then
+            Form_Main.PropertiesData = FPP.PropertiesData
             TextBox.Text = TextBox.Text.Insert(CaretPosition, FPP.PropertyString)
 
         End If

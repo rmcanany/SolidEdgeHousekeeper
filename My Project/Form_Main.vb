@@ -1291,7 +1291,7 @@ Public Class Form_Main
         Dim TemplateList = {Me.AssemblyTemplate, Me.PartTemplate, Me.SheetmetalTemplate, Me.DraftTemplate}.ToList
 
         If ShowSplash Then Splash.UpdateStatus("Loading Properties Data")
-        Me.PropertiesData = New HCPropertiesData  ' Automatically loads saved settings if any.
+        Me.PropertiesData = New HCPropertiesData("Housekeeper")  ' Automatically loads saved settings if any.
 
         If ShowSplash Then Splash.UpdateStatus("Loading Presets")
         Me.Presets = New HCPresets  ' Automatically loads saved settings if any.
@@ -3148,15 +3148,13 @@ Public Class Form_Main
 
     Private Sub ButtonCustomizePropertiesData_Click(sender As Object, e As EventArgs) Handles ButtonCustomizePropertiesData.Click
 
-        Dim FPLC As New FormPropertyListCustomize
+        Dim FPLC As New FormPropertyListCustomize("Housekeeper")
+        FPLC.PropertiesData = Me.PropertiesData
 
         Dim Result As DialogResult = FPLC.ShowDialog()
 
         If Result = DialogResult.OK Then
-            Dim UC As New UtilsCommon
-
-            Me.PropertiesData.UpdateFavorites(FPLC.FavoritesList)
-
+            Me.PropertiesData = FPLC.PropertiesData
         End If
 
     End Sub
@@ -3583,13 +3581,15 @@ Public Class Form_Main
 
     Private Sub ButtonAddToListOfColumns_Click(sender As Object, e As EventArgs) Handles ButtonAddToListOfColumns.Click
 
-        Dim FPP As New FormPropertyPicker
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Me.PropertiesData
 
         FPP.ButtonPropAndIndex.Enabled = False
 
         FPP.ShowDialog()
 
         If FPP.DialogResult = DialogResult.OK Then
+            Me.PropertiesData = FPP.PropertiesData
 
             Dim UC As New UtilsCommon
 

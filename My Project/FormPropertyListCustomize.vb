@@ -4,14 +4,22 @@ Public Class FormPropertyListCustomize
 
     Public Property FavoritesList As List(Of String)
     Public Property AvailableList As List(Of String)
+    Public Property AvailableListHasNewItems As Boolean
+    Public Property PropertiesData As HCPropertiesData
+
+    Private Property Caller As String ' "Housekeeper" or "Storekeeper"
+
+    Private Property PreviousAvailableList As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
 
 
-    Public Sub New()
+    Public Sub New(_Caller As String)
 
         ' This call is required by the designer.
         InitializeComponent()
 
         ' Add any initialization after the InitializeComponent() call.
+
+        Me.Caller = _Caller
 
     End Sub
 
@@ -163,6 +171,12 @@ Public Class FormPropertyListCustomize
             DescriptionList.Add(Propname)
         Next
 
+        For Each Propname As String In Me.AvailableList
+            If Not Me.PreviousAvailableList.Contains(Propname) Then
+                Me.AvailableListHasNewItems = True
+            End If
+        Next
+
         DescriptionList.Sort()
 
         Dim s As String
@@ -197,37 +211,34 @@ Public Class FormPropertyListCustomize
 
     Private Sub FormPropertyListCustomize_Load(sender As Object, e As EventArgs) Handles MyBase.Load
 
-        Dim Proceed As Boolean = True
-
-        If Not Form_Main.PropertiesData Is Nothing Then
-            If Form_Main.PropertiesData.Items.Count > 0 Then
-                Me.FavoritesList = Form_Main.PropertiesData.GetFavoritesList
-                Me.AvailableList = Form_Main.PropertiesData.GetAvailableList
-            Else
-                Proceed = False
-            End If
+        If Me.PropertiesData IsNot Nothing AndAlso Me.PropertiesData.Items.Count > 0 Then
+            Me.PropertiesData = Me.PropertiesData.Copy
+            Me.FavoritesList = Me.PropertiesData.GetFavoritesList
+            Me.AvailableList = Me.PropertiesData.GetAvailableList
         Else
-            Proceed = False
-        End If
-
-        If Not Proceed Then
             Dim s = "Template properties required for this command not found. "
-            s = $"{s}Populate them on the Configuration Tab -- Templates Page."
+            If Me.Caller.ToLower = "housekeeper" Then
+                s = $"{s}Populate them on the Configuration Tab -- Templates Page."
+            Else
+                s = $"{s}Select the templates to use, then click 'Populate'."
+            End If
             MsgBox(s, vbOKOnly)
-            Me.DialogResult = DialogResult.Cancel
-        Else
-            BuildColumns()
-
-            For Each Propname As String In Me.AvailableList
-                DataGridViewSource.Rows.Add({Propname})
-            Next
-
-            DataGridViewSource.Columns.Item(0).Width = DataGridViewSource.Width - 20
-
-            UpdateDataGridViewTarget()
-
+            ButtonCancel.PerformClick()
+            Exit Sub
         End If
 
+        BuildColumns()
+
+        For Each Propname As String In Me.AvailableList
+            Me.PreviousAvailableList.Add(Propname)
+            DataGridViewSource.Rows.Add({Propname})
+        Next
+
+        Me.AvailableListHasNewItems = False
+
+        DataGridViewSource.Columns.Item(0).Width = DataGridViewSource.Width - 20
+
+        UpdateDataGridViewTarget()
 
     End Sub
 
@@ -276,7 +287,7 @@ Public Class FormPropertyListCustomize
 
     Private Sub CustomizeToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles CustomizeToolStripMenuItem.Click
 
-        Dim FPLCM As New FormPropertyListCustomizeManualEntry(Form_Main.PropertiesData)
+        Dim FPLCM As New FormPropertyListCustomizeManualEntry(Me.PropertiesData)
 
         Dim Result = FPLCM.ShowDialog()
 
@@ -284,18 +295,18 @@ Public Class FormPropertyListCustomize
 
             FavoritesList.Add(FPLCM.PropertyName)
 
-            Form_Main.PropertiesData.AddProp(
+            Me.PropertiesData.AddProp(
                 FPLCM.PropertySet,
                 FPLCM.PropertyName,
                 FPLCM.EnglishName,
                 FavoritesList.Count)
 
-            Form_Main.PropertiesData.UpdateFavorites(FavoritesList)
+            Me.PropertiesData.UpdateFavorites(FavoritesList)
 
-            Me.AvailableList = Form_Main.PropertiesData.GetAvailableList
+            Me.AvailableList = Me.PropertiesData.GetAvailableList
             UpdateDataGridViewSource()
 
-            Me.FavoritesList = Form_Main.PropertiesData.GetFavoritesList
+            Me.FavoritesList = Me.PropertiesData.GetFavoritesList
             UpdateDataGridViewTarget()
 
         End If
@@ -394,15 +405,15 @@ Public Class FormPropertyListCustomize
         i = 0
         For Each Propname As String In Me.AvailableList
             If SelectedRowIndices.Contains(i) Then
-                Form_Main.PropertiesData.DeleteProp(Propname)
+                Me.PropertiesData.DeleteProp(Propname)
             End If
             i += 1
         Next
 
-        Me.AvailableList = Form_Main.PropertiesData.GetAvailableList
+        Me.AvailableList = Me.PropertiesData.GetAvailableList
         UpdateDataGridViewSource()
 
-        Me.FavoritesList = Form_Main.PropertiesData.GetFavoritesList
+        Me.FavoritesList = Me.PropertiesData.GetFavoritesList
         UpdateDataGridViewTarget()
 
     End Sub
@@ -414,7 +425,7 @@ Public Class FormPropertyListCustomize
         If CheckBoxSortSourceList.Checked Then
             Me.AvailableList.Sort()
         Else
-            Me.AvailableList = Form_Main.PropertiesData.GetAvailableList
+            Me.AvailableList = Me.PropertiesData.GetAvailableList
         End If
 
         UpdateDataGridViewSource()
@@ -422,11 +433,20 @@ Public Class FormPropertyListCustomize
     End Sub
 
     Private Sub ButtonHelp_Click(sender As Object, e As EventArgs) Handles ButtonHelp.Click
+
         Dim UD As New UtilsDocumentation
 
-        Dim Tag As String = "templates-page"
-        Dim HelpURL = UD.GenerateVersionURL(Tag)
-        Diagnostics.Process.Start(HelpURL)
+        Dim Tag As String
+        If Me.Caller.ToLower = "housekeeper" Then
+            Tag = "templates-page"
+        Else
+            Tag = "property-search-options"
+        End If
+
+        Dim Info = New ProcessStartInfo()
+        Info.FileName = UD.GenerateVersionURL(Tag)
+        Info.UseShellExecute = True
+        System.Diagnostics.Process.Start(Info)
 
     End Sub
 End Class

@@ -289,7 +289,7 @@ Public Class TaskSaveModelAs
         Me.ChangeViewStyle = False
         Me.ViewStyleName = ""
 
-        Me.PropertiesData = New HCPropertiesData
+        Me.PropertiesData = New HCPropertiesData("Housekeeper")
 
     End Sub
 

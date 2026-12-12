@@ -7,8 +7,11 @@ Public Class HCPropertiesData
 
     Public Property Items As List(Of PropertyData)
 
+    Private Property Caller As String  ' "Housekeeper" or "Storekeeper"
 
-    Public Sub New()
+    Public Sub New(_Caller As String)
+
+        Me.Caller = _Caller
 
         Items = New List(Of PropertyData)
 
@@ -32,7 +35,11 @@ Public Class HCPropertiesData
 
                     Dim s As String = $"Unable to load saved Property information.{vbCrLf}"
                     s = $"{s}Exception: {ex.Message}{vbCrLf}"
-                    s = $"{s}Please rerun Update on the Configuration Tab -- Templates Page"
+                    If Me.Caller.ToLower = "housekeeper" Then
+                        s = $"{s}Please rerun Update on the Configuration Tab -- Templates Page"
+                    Else
+                        s = $"{s}Please rerun Populate on the Property Search options page"
+                    End If
                     MsgBox(s)
                     Exit Sub
 
@@ -42,6 +49,39 @@ Public Class HCPropertiesData
             Next
 
         End If
+    End Sub
+
+    Private Sub New(JSONString As String, _Caller As String)
+
+        Me.Caller = _Caller
+
+        Items = New List(Of PropertyData)
+
+        Dim tmpList As List(Of String) = Newtonsoft.Json.JsonConvert.DeserializeObject(Of List(Of String))(JSONString)
+
+        For Each PropertyDataJSON As String In tmpList
+            Dim tmpPropertyData As New PropertyData
+
+            Try
+                tmpPropertyData.FromJSON(PropertyDataJSON)
+            Catch ex As Exception
+                Items.Clear()
+
+                Dim s As String = $"Unable to load saved Property information.{vbCrLf}"
+                s = $"{s}Exception: {ex.Message}{vbCrLf}"
+                If Me.Caller.ToLower = "housekeeper" Then
+                    s = $"{s}Please rerun Update on the Configuration Tab -- Templates Page"
+                Else
+                    s = $"{s}Please rerun Populate on the Property Search options page"
+                End If
+                MsgBox(s)
+                Exit Sub
+
+            End Try
+
+            Items.Add(tmpPropertyData)
+        Next
+
     End Sub
 
 
@@ -62,6 +102,23 @@ Public Class HCPropertiesData
         IO.File.WriteAllText(Outfile, JSONString)
 
     End Sub
+
+    Public Function ToJSON() As String
+        Dim JSONString As String = ""
+        Dim tmpList As New List(Of String)
+
+        For Each Item As PropertyData In Me.Items
+            tmpList.Add(Item.ToJSON)
+        Next
+
+        JSONString = Newtonsoft.Json.JsonConvert.SerializeObject(tmpList)
+
+        Return JSONString
+    End Function
+
+    Public Function Copy() As HCPropertiesData
+        Return New HCPropertiesData(Me.ToJSON, Me.Caller)
+    End Function
 
     Public Function GetFavoritesList() As List(Of String)
 

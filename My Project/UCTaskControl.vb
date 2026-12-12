@@ -175,11 +175,13 @@ Public Class UCTaskControl
         Dim TextBox = CType(ContextMenuStrip1.SourceControl, TextBox)
         Dim CaretPosition = TextBox.Text.Length
 
-        Dim FPP As New FormPropertyPicker
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Form_Main.PropertiesData
 
         FPP.ShowDialog()
 
         If FPP.DialogResult = DialogResult.OK Then
+            Form_Main.PropertiesData = FPP.PropertiesData
             TextBox.Text = TextBox.Text.Insert(CaretPosition, FPP.PropertyString)
 
         End If

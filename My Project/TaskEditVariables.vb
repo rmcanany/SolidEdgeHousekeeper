@@ -76,7 +76,7 @@ Public Class TaskEditVariables
         Me.JSONString = ""
         Me.AutoAddMissingVariable = False
 
-        Me.PropertiesData = New HCPropertiesData
+        Me.PropertiesData = New HCPropertiesData("Housekeeper")
 
     End Sub
 

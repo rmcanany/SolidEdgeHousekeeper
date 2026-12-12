@@ -64,11 +64,13 @@ Public Class FormEditDraftTemplateCriterion
         'Dim CaretPosition = TextBoxPropertyFormula.Text.Length
         Dim CaretPosition = TextBoxPropertyFormula.SelectionStart
 
-        Dim FPP As New FormPropertyPicker
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Form_Main.PropertiesData
 
         FPP.ShowDialog()
 
         If FPP.DialogResult = DialogResult.OK Then
+            Form_Main.PropertiesData = FPP.PropertiesData
             TextBoxPropertyFormula.Text = TextBoxPropertyFormula.Text.Insert(CaretPosition, FPP.PropertyString)
         End If
 

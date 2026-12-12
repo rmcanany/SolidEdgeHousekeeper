@@ -845,11 +845,13 @@ Public Class FormExpressionEditor
 
         Dim CaretPosition = TextEditorFormula.SelectionStart
 
-        Dim FPP As New FormPropertyPicker
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Form_Main.PropertiesData
 
         FPP.ShowDialog()
 
         If FPP.DialogResult = DialogResult.OK Then
+            Form_Main.PropertiesData = FPP.PropertiesData
             Dim PropString As String = FPP.PropertyString
             Select Case Me.TextEditorFormula.Language
                 Case FastColoredTextBoxNS.Language.VB
