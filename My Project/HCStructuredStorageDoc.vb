@@ -618,7 +618,7 @@ Public Class HCStructuredStorageDoc
             Return Form_Main.ExecuteQuery(FullName, tmpServerQuery, ModelIdx).Replace(vbCrLf, " ")
         End If
 
-        Dim tmpPropertyData As PropertyData = Me.PropertiesData.GetPropertyData(PropertyName)
+        Dim tmpPropertyData As PropertyData = Me.PropertiesData.GetPropertyData(PropertySetName, PropertyName)
         If tmpPropertyData IsNot Nothing Then
             PropertyNameEnglish = tmpPropertyData.EnglishName
         Else

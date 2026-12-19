@@ -29,10 +29,9 @@ Partial Class FormPropertyPicker
         Me.ToolStripSeparator1 = New System.Windows.Forms.ToolStripSeparator()
         Me.ButtonShowAll = New System.Windows.Forms.ToolStripButton()
         Me.ButtonAddProp = New System.Windows.Forms.ToolStripButton()
-        Me.ComboBoxPropertyName = New System.Windows.Forms.ComboBox()
+        Me.ComboBoxPropSetNamePair = New System.Windows.Forms.ComboBox()
         Me.ButtonOK = New System.Windows.Forms.Button()
         Me.ButtonCancel = New System.Windows.Forms.Button()
-        Me.ComboBoxPropertySet = New System.Windows.Forms.ComboBox()
         Me.ButtonHelp = New System.Windows.Forms.Button()
         Me.ToolStrip1.SuspendLayout()
         Me.SuspendLayout()
@@ -95,16 +94,16 @@ Partial Class FormPropertyPicker
         Me.ButtonAddProp.Size = New System.Drawing.Size(61, 22)
         Me.ButtonAddProp.Text = "Add Prop"
         '
-        'ComboBoxPropertyName
+        'ComboBoxPropSetNamePair
         '
-        Me.ComboBoxPropertyName.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) _
+        Me.ComboBoxPropSetNamePair.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) _
             Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.ComboBoxPropertyName.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.ComboBoxPropertyName.FormattingEnabled = True
-        Me.ComboBoxPropertyName.Location = New System.Drawing.Point(100, 35)
-        Me.ComboBoxPropertyName.Name = "ComboBoxPropertyName"
-        Me.ComboBoxPropertyName.Size = New System.Drawing.Size(221, 23)
-        Me.ComboBoxPropertyName.TabIndex = 1
+        Me.ComboBoxPropSetNamePair.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
+        Me.ComboBoxPropSetNamePair.FormattingEnabled = True
+        Me.ComboBoxPropSetNamePair.Location = New System.Drawing.Point(12, 35)
+        Me.ComboBoxPropSetNamePair.Name = "ComboBoxPropSetNamePair"
+        Me.ComboBoxPropSetNamePair.Size = New System.Drawing.Size(309, 23)
+        Me.ComboBoxPropSetNamePair.TabIndex = 1
         '
         'ButtonOK
         '
@@ -126,16 +125,6 @@ Partial Class FormPropertyPicker
         Me.ButtonCancel.Text = "Cancel"
         Me.ButtonCancel.UseVisualStyleBackColor = True
         '
-        'ComboBoxPropertySet
-        '
-        Me.ComboBoxPropertySet.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList
-        Me.ComboBoxPropertySet.FormattingEnabled = True
-        Me.ComboBoxPropertySet.Items.AddRange(New Object() {"", "System", "Custom"})
-        Me.ComboBoxPropertySet.Location = New System.Drawing.Point(10, 35)
-        Me.ComboBoxPropertySet.Name = "ComboBoxPropertySet"
-        Me.ComboBoxPropertySet.Size = New System.Drawing.Size(84, 23)
-        Me.ComboBoxPropertySet.TabIndex = 4
-        '
         'ButtonHelp
         '
         Me.ButtonHelp.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
@@ -152,10 +141,9 @@ Partial Class FormPropertyPicker
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.ClientSize = New System.Drawing.Size(333, 101)
         Me.Controls.Add(Me.ButtonHelp)
-        Me.Controls.Add(Me.ComboBoxPropertySet)
         Me.Controls.Add(Me.ButtonCancel)
         Me.Controls.Add(Me.ButtonOK)
-        Me.Controls.Add(Me.ComboBoxPropertyName)
+        Me.Controls.Add(Me.ComboBoxPropSetNamePair)
         Me.Controls.Add(Me.ToolStrip1)
         Me.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.Icon = CType(resources.GetObject("$this.Icon"), System.Drawing.Icon)
@@ -175,10 +163,9 @@ Partial Class FormPropertyPicker
     Friend WithEvents ButtonPropAndIndex As ToolStripButton
     Friend WithEvents ToolStripSeparator1 As ToolStripSeparator
     Friend WithEvents ButtonShowAll As ToolStripButton
-    Friend WithEvents ComboBoxPropertyName As ComboBox
+    Friend WithEvents ComboBoxPropSetNamePair As ComboBox
     Friend WithEvents ButtonOK As Button
     Friend WithEvents ButtonCancel As Button
-    Friend WithEvents ComboBoxPropertySet As ComboBox
     Friend WithEvents ButtonAddProp As ToolStripButton
     Friend WithEvents ButtonHelp As Button
 End Class

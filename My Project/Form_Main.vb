@@ -3118,7 +3118,7 @@ Public Class Form_Main
 
         Me.Cursor = Cursors.WaitCursor
 
-        Me.PropertiesData.Populate(TemplateList, Me.MaterialTable)
+        Me.PropertiesData.Populate(TemplateList)
 
         Me.Cursor = Cursors.Default
 

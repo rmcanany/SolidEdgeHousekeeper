@@ -8,7 +8,6 @@ Public Class FormPropertyListCustomize
     Public Property PropertiesData As HCPropertiesData
 
     Private Property Caller As String ' "Housekeeper" or "Storekeeper"
-
     Private Property PreviousAvailableList As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
 
 
@@ -62,8 +61,8 @@ Public Class FormPropertyListCustomize
 
         DataGridViewSource.Rows.Clear()
 
-        For Each Propname As String In Me.AvailableList
-            DataGridViewSource.Rows.Add({Propname})
+        For Each PropSetNamePair As String In Me.AvailableList
+            DataGridViewSource.Rows.Add({PropSetNamePair})
         Next
 
         DataGridViewSource.Columns.Item(0).Width = DataGridViewSource.Width - 20
@@ -74,8 +73,8 @@ Public Class FormPropertyListCustomize
 
         DataGridViewTarget.Rows.Clear()
 
-        For Each Propname As String In Me.FavoritesList
-            DataGridViewTarget.Rows.Add({Propname})
+        For Each PropSetNamePair As String In Me.FavoritesList
+            DataGridViewTarget.Rows.Add({PropSetNamePair})
         Next
 
         DataGridViewTarget.Columns.Item(0).Width = DataGridViewTarget.Width - 20
@@ -167,12 +166,12 @@ Public Class FormPropertyListCustomize
         Dim DescriptionList As New List(Of String)
         Dim RepeatsList As New List(Of String)
 
-        For Each Propname As String In Me.FavoritesList
-            DescriptionList.Add(Propname)
+        For Each PropSetNamePair As String In Me.FavoritesList
+            DescriptionList.Add(PropSetNamePair)
         Next
 
-        For Each Propname As String In Me.AvailableList
-            If Not Me.PreviousAvailableList.Contains(Propname) Then
+        For Each PropSetNamePair As String In Me.AvailableList
+            If Not Me.PreviousAvailableList.Contains(PropSetNamePair) Then
                 Me.AvailableListHasNewItems = True
             End If
         Next
@@ -193,6 +192,8 @@ Public Class FormPropertyListCustomize
         Next
 
         If RepeatsList.Count = 0 Then
+            Me.PropertiesData.UpdateFavorites(Me.FavoritesList)
+
             Me.DialogResult = DialogResult.OK
 
         Else
@@ -229,9 +230,9 @@ Public Class FormPropertyListCustomize
 
         BuildColumns()
 
-        For Each Propname As String In Me.AvailableList
-            Me.PreviousAvailableList.Add(Propname)
-            DataGridViewSource.Rows.Add({Propname})
+        For Each PropSetNamePair As String In Me.AvailableList
+            Me.PreviousAvailableList.Add(PropSetNamePair)
+            DataGridViewSource.Rows.Add({PropSetNamePair})
         Next
 
         Me.AvailableListHasNewItems = False
@@ -293,7 +294,7 @@ Public Class FormPropertyListCustomize
 
         If FPLCM.DialogResult = DialogResult.OK Then
 
-            FavoritesList.Add(FPLCM.PropertyName)
+            FavoritesList.Add($"{FPLCM.PropertySet}.{FPLCM.PropertyName}")
 
             Me.PropertiesData.AddProp(
                 FPLCM.PropertySet,
@@ -366,15 +367,15 @@ Public Class FormPropertyListCustomize
         Next
 
         i = 0
-        For Each Propname As String In Me.FavoritesList
-            tmpFavoritesList.Add(Propname)
+        For Each PropSetNamePair As String In Me.FavoritesList
+            tmpFavoritesList.Add(PropSetNamePair)
             i += 1
         Next
 
         i = 0
-        For Each Propname As String In Me.AvailableList
+        For Each PropSetNamePair As String In Me.AvailableList
             If SelectedRowIndices.Contains(i) Then
-                tmpFavoritesList.Add(Propname)
+                tmpFavoritesList.Add(PropSetNamePair)
             End If
             i += 1
         Next
@@ -403,9 +404,10 @@ Public Class FormPropertyListCustomize
         Next
 
         i = 0
-        For Each Propname As String In Me.AvailableList
+        For Each PropSetNamePair As String In Me.AvailableList
             If SelectedRowIndices.Contains(i) Then
-                Me.PropertiesData.DeleteProp(Propname)
+                Dim Result = Me.PropertiesData.SplitPropSetNamePair(PropSetNamePair)
+                Me.PropertiesData.DeleteProp(Result.Propset, Result.Propname)
             End If
             i += 1
         Next

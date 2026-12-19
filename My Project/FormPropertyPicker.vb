@@ -21,21 +21,36 @@ Public Class FormPropertyPicker
     End Sub
 
 
+    Private Sub PopulateCombobox()
+        ComboBoxPropSetNamePair.Items.Clear()
+        ComboBoxPropSetNamePair.Items.Add("")
+
+        If ButtonShowAll.Checked Then
+            For Each PropSetNamePair As String In Me.PropertiesData.GetAvailableList
+                ComboBoxPropSetNamePair.Items.Add(PropSetNamePair)
+            Next
+        Else
+            For Each PropSetNamePair As String In Me.FavoritesList
+                ComboBoxPropSetNamePair.Items.Add(PropSetNamePair)
+            Next
+        End If
+
+        ComboBoxPropSetNamePair.Text = ComboBoxPropSetNamePair.Items(0).ToString
+
+    End Sub
+
     Private Sub ButtonOK_Click(sender As Object, e As EventArgs) Handles ButtonOK.Click
         Dim s As String = ""
         Dim indent As String = "    "
-        If ComboBoxPropertySet.Text = "" Then
-            s = $"{s}{indent}Select a Property Set{vbCrLf}"
-        End If
-        If ComboBoxPropertyName.Text = "" Then
-            s = $"{s}{indent}Select a Property{vbCrLf}"
+        If ComboBoxPropSetNamePair.Text = "" Then
+            s = "Select a property to add"
         End If
 
         If s = "" Then
             If Me.PropertyOnly Then
-                Me.PropertyString = $"%{{{ComboBoxPropertySet.Text}.{ComboBoxPropertyName.Text}}}"
+                Me.PropertyString = $"%{{{ComboBoxPropSetNamePair.Text}}}"
             Else
-                Me.PropertyString = $"%{{{ComboBoxPropertySet.Text}.{ComboBoxPropertyName.Text}|R1}}"
+                Me.PropertyString = $"%{{{ComboBoxPropSetNamePair.Text}|R1}}"
             End If
             Me.DialogResult = DialogResult.OK
         Else
@@ -46,25 +61,6 @@ Public Class FormPropertyPicker
 
     Private Sub ButtonCancel_Click(sender As Object, e As EventArgs) Handles ButtonCancel.Click
         Me.DialogResult = DialogResult.Cancel
-    End Sub
-
-    Private Sub ComboBoxPropertyName_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBoxPropertyName.SelectedIndexChanged
-
-        If Me.PropertiesData IsNot Nothing Then
-            Dim tmpPropertyData As PropertyData = Me.PropertiesData.GetPropertyData(ComboBoxPropertyName.Text)
-            If tmpPropertyData IsNot Nothing Then
-                Dim PropertySet As PropertyData.PropertySetNameConstants = tmpPropertyData.PropertySetName
-                If tmpPropertyData.IsDuplicate Then
-                    ComboBoxPropertySet.Text = ""
-                ElseIf PropertySet = PropertyData.PropertySetNameConstants.Custom Then
-                    ComboBoxPropertySet.Text = "Custom"
-                Else
-                    ComboBoxPropertySet.Text = "System"
-                End If
-            End If
-        End If
-
-
     End Sub
 
     Private Sub ButtonPropOnly_Click(sender As Object, e As EventArgs) Handles ButtonPropOnly.Click
@@ -87,49 +83,40 @@ Public Class FormPropertyPicker
 
         If ButtonShowAll.Checked Then
             ButtonShowAll.Image = My.Resources.Checked
-
-            ComboBoxPropertyName.Items.Clear()
-
-            For Each PropName As String In Me.PropertiesData.GetAvailableList
-                ComboBoxPropertyName.Items.Add(PropName)
-            Next
-
         Else
             ButtonShowAll.Image = My.Resources.Unchecked
-
-            ComboBoxPropertyName.Items.Clear()
-            For Each PropName As String In Me.FavoritesList
-                ComboBoxPropertyName.Items.Add(PropName)
-            Next
-
         End If
 
-        If ComboBoxPropertyName.Items.Count > 0 Then ComboBoxPropertyName.Text = ComboBoxPropertyName.Items(0).ToString 'Check the items count in case of PropertyList not populated
+        PopulateCombobox()
 
     End Sub
 
     Private Sub FormPropertyPicker_Load(sender As Object, e As EventArgs) Handles MyBase.Load
 
+        Dim s As String = ""
+        Dim Indent As String = "    "
         If Not (Me.Caller.ToLower = "housekeeper" OrElse Me.Caller.ToLower = "storekeeper") Then
-            MsgBox("The only valid 'Callers' are 'Housekeeper' and 'Storekeeper'")
-            ButtonCancel.PerformClick()
-            Exit Sub
+            s = $"{s}{Indent}The only valid 'Callers' are 'Housekeeper' and 'Storekeeper'{vbCrLf}"
         End If
 
         If Me.PropertiesData IsNot Nothing AndAlso Me.PropertiesData.Items.Count > 0 Then
             Me.PropertiesData = Me.PropertiesData.Copy
         Else
-            Dim s = "Template properties required for this command not found. "
+            s = $"{s}{Indent}Template properties required for this command not found.{vbCrLf}"
             If Me.Caller.ToLower = "housekeeper" Then
-                s = $"{s}Populate them on the Configuration Tab -- Templates Page."
+                s = $"{s}{Indent}{Indent}Populate them on the Configuration Tab -- Templates Page."
             Else
-                s = $"{s}Select the templates to use, then click 'Populate'."
+                s = $"{s}{Indent}{Indent}Select the templates to use, then click 'Populate'.{vbCrLf}"
             End If
+        End If
+
+        If Not s = "" Then
+            s = $"Please resolve the following before continuing{vbCrLf}{s}"
             MsgBox(s, vbOKOnly)
             ButtonCancel.PerformClick()
             Exit Sub
-        End If
 
+        End If
         If Me.Caller.ToLower = "storekeeper" Then
             Me.ButtonPropOnly.Visible = False
             Me.ButtonPropAndIndex.Visible = False
@@ -138,10 +125,7 @@ Public Class FormPropertyPicker
         Me.FavoritesList = Me.PropertiesData.GetFavoritesList
         Me.PropertyOnly = True
 
-        ComboBoxPropertyName.Items.Add("")
-        For Each PropName As String In Me.FavoritesList
-            ComboBoxPropertyName.Items.Add(PropName)
-        Next
+        PopulateCombobox()
 
     End Sub
 
@@ -155,17 +139,12 @@ Public Class FormPropertyPicker
 
             Me.FavoritesList = FPLC.FavoritesList
 
-            Me.PropertiesData.UpdateFavorites(Me.FavoritesList)
-
-            ComboBoxPropertyName.Items.Clear()
-            ComboBoxPropertyName.Items.Add("")
-            For Each PropName As String In Me.FavoritesList
-                ComboBoxPropertyName.Items.Add(PropName)
-            Next
-
-            Me.AvailableListHasNewItems = FPLC.AvailableListHasNewItems
+            Me.AvailableListHasNewItems = Me.AvailableListHasNewItems OrElse FPLC.AvailableListHasNewItems
 
             Me.PropertiesData = FPLC.PropertiesData
+
+            PopulateCombobox()
+
         End If
 
 

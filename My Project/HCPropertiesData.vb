@@ -120,6 +120,7 @@ Public Class HCPropertiesData
         Return New HCPropertiesData(Me.ToJSON, Me.Caller)
     End Function
 
+
     Public Function GetFavoritesList() As List(Of String)
 
         Dim FavoritesList As New List(Of String)
@@ -129,7 +130,7 @@ Public Class HCPropertiesData
         For Each Item As PropertyData In Me.Items
             Idx = Item.FavoritesListIdx
             If Not Idx = -1 Then
-                FavoritesArray(Idx) = Item.Name
+                FavoritesArray(Idx) = $"{Item.PropertySetName}.{Item.Name}"
             End If
         Next
 
@@ -148,15 +149,17 @@ Public Class HCPropertiesData
         Dim AvailableList As New List(Of String)
 
         For Each Item As PropertyData In Me.Items
-            AvailableList.Add(Item.Name)
+            AvailableList.Add($"{Item.PropertySetName}.{Item.Name}")
         Next
 
         Return AvailableList
     End Function
 
+
     Public Function GetPropertyData(
         PropertySetName As String,
-        PropertyName As String
+        PropertyName As String,
+        Optional tmpItems As List(Of PropertyData) = Nothing
         ) As PropertyData
 
         If Not (PropertySetName.ToLower = "system" Or PropertySetName.ToLower = "custom") Then
@@ -173,12 +176,21 @@ Public Class HCPropertiesData
 
         Dim tmpProperty As PropertyData = Nothing
 
-        For Each Item As PropertyData In Me.Items
-            If Item.PropertySetName = PropertySetNameConstant And Item.Name.ToLower = PropertyName.ToLower Then
-                tmpProperty = Item
-                Exit For
-            End If
-        Next
+        If tmpItems Is Nothing Then
+            For Each Item As PropertyData In Me.Items
+                If Item.PropertySetName = PropertySetNameConstant And Item.Name.ToLower = PropertyName.ToLower Then
+                    tmpProperty = Item
+                    Exit For
+                End If
+            Next
+        Else
+            For Each Item As PropertyData In tmpItems
+                If Item.PropertySetName = PropertySetNameConstant And Item.Name.ToLower = PropertyName.ToLower Then
+                    tmpProperty = Item
+                    Exit For
+                End If
+            Next
+        End If
 
         Return tmpProperty
     End Function
@@ -236,21 +248,10 @@ Public Class HCPropertiesData
         Return tmpPropertyData
     End Function
 
-    Private Function UpdateFromTemplates(
-         TemplateList As List(Of String),
-         tmpItems As List(Of PropertyData),
-         KnownSystemProps As List(Of String),
-         MaterialTable As String
-         ) As List(Of PropertyData)
 
-        ' ###### PROCESS TEMPLATES FOR CUSTOM PROPERTIES AND LOCALIZED NAMES ######
-        ' This needs to use SE, not SSDoc, so that localized names can be found
+    Public Sub Populate(TemplateList As List(Of String))
 
-        Dim PropertySets As SolidEdgeFileProperties.PropertySets
-        Dim PropertySet As SolidEdgeFileProperties.Properties
-        Dim Prop As SolidEdgeFileProperties.Property = Nothing
-        Dim PropertySetHousekeeperName As PropertyData.PropertySetNameConstants
-        Dim PropName As String = ""
+        Dim tmpItems As New List(Of PropertyData)
 
         Dim PropertySetActualNames As New List(Of String)
         PropertySetActualNames.AddRange({"SummaryInformation", "DocumentSummaryInformation", "ExtendedSummaryInformation"})
@@ -258,205 +259,186 @@ Public Class HCPropertiesData
         ' Do Custom last to deal with duplicates
         PropertySetActualNames.Add("Custom")
 
-        Dim tmpPropertyData As PropertyData
+        ' ###### GET KNOWN SYSTEM PROPERTIES ######
+        For Each PropertySetActualName As String In PropertySetActualNames
+            For PropID As Integer = 0 To 2500  ' Current max not including Custom is 27
+                Dim tmpPropertyData = New PropertyData(PropertySetActualName, PropID)
+                If tmpPropertyData.Name IsNot Nothing Then
+                    tmpItems.Add(tmpPropertyData)
+                End If
+            Next
+        Next
 
-        Dim tf As Boolean
-        Dim PropID As Integer
+        ' ###### PROCESS TEMPLATES FOR CUSTOM PROPERTIES AND LOCALIZED NAMES ######
+        tmpItems = UpdateFromTemplates(TemplateList, tmpItems, PropertySetActualNames)
+        If tmpItems Is Nothing Then
+            Exit Sub
+        End If
 
-        PropertySets = New SolidEdgeFileProperties.PropertySets
+        ' ###### ADD SPECIAL PROPERTIES ######
+        AddSpecialProperties(tmpItems)
 
+        ' ###### SYNCHRONIZE FAVORITES WITH EXISTING LIST ######
+        SyncFavorites(tmpItems)
+
+        ' ###### MARK DUPLICATES ######
+        MarkDuplicates(tmpItems)
+
+        ' ###### UPDATE CLASS ITEMS LIST ######
+        Me.Items = tmpItems
+
+    End Sub
+
+    Private Sub AddSpecialProperties(tmpItems As List(Of PropertyData))
+
+        Dim PropNames As List(Of String) = {"File Name", "File Name (full path)", "File Name (no extension)"}.ToList
+
+        For Each PropName In PropNames
+
+            Dim tmpPropertyData As PropertyData = GetPropertyData("System", PropName)
+
+            If tmpPropertyData IsNot Nothing Then
+                tmpItems.Add(tmpPropertyData)
+            Else
+                tmpPropertyData = New PropertyData
+                tmpItems.Add(tmpPropertyData)
+
+                tmpPropertyData.Name = PropName
+                tmpPropertyData.PropertySetName = PropertyData.PropertySetNameConstants.System
+                tmpPropertyData.PropertySetActualName = "System"
+                tmpPropertyData.PropID = -1
+                tmpPropertyData.EnglishName = PropName
+                tmpPropertyData.SSName = ""
+                tmpPropertyData.PropertySource = PropertyData.PropertySourceConstants.Auto
+                tmpPropertyData.FavoritesListIdx = -1
+                tmpPropertyData.TypeName = PropertyData.TypeNameConstants._String
+
+            End If
+        Next
+
+    End Sub
+
+    Private Sub MarkDuplicates(tmpItems As List(Of PropertyData))
+
+        Dim SystemItems As New List(Of String)
+        Dim CustomItems As New List(Of String)
+
+        For Each PD As PropertyData In tmpItems
+            PD.IsDuplicate = False
+            If PD.PropertySetName = PropertyData.PropertySetNameConstants.System Then
+                SystemItems.Add(PD.Name)
+            Else
+                CustomItems.Add(PD.Name)
+            End If
+        Next
+
+        For Each PD As PropertyData In tmpItems
+            If SystemItems.Contains(PD.Name, StringComparer.OrdinalIgnoreCase) AndAlso
+                CustomItems.Contains(PD.Name, StringComparer.OrdinalIgnoreCase) Then
+
+                PD.IsDuplicate = True
+            End If
+        Next
+    End Sub
+
+    Private Sub SyncFavorites(tmpItems As List(Of PropertyData))
+
+        Dim PreviousFavoritesList As List(Of String) = GetFavoritesList()
+
+        For i As Integer = 0 To PreviousFavoritesList.Count - 1
+
+            Dim PropSetNamePair = PreviousFavoritesList(i)
+            Dim Result = SplitPropSetNamePair(PropSetNamePair)
+            Dim Propset = Result.Propset
+            Dim Propname = Result.Propname
+
+            ' Check if it is already in tmpItems
+            Dim tmpPD = GetPropertyData(Propset, Propname, tmpItems)
+
+            If tmpPD IsNot Nothing Then
+                ' If so, update FavoritesListIdx
+                tmpPD.FavoritesListIdx = i
+
+            Else
+                ' If not in tmpItems, but in Items, add it.
+                Dim tmpPreviousPD = GetPropertyData(Propset, Propname)
+
+                If tmpPreviousPD IsNot Nothing Then
+                    tmpPD = New PropertyData With {
+                        .Name = Propname,
+                        .PropertySetName = tmpPreviousPD.PropertySetName,
+                        .PropertySetActualName = tmpPreviousPD.PropertySetActualName,
+                        .PropID = tmpPreviousPD.PropID,
+                        .EnglishName = tmpPreviousPD.EnglishName,
+                        .SSName = tmpPreviousPD.SSName,
+                        .PropertySource = tmpPreviousPD.PropertySource,
+                        .TypeName = tmpPreviousPD.TypeName,
+                        .FavoritesListIdx = i,
+                        .IsDuplicate = tmpPreviousPD.IsDuplicate
+                    }
+
+                    tmpItems.Add(tmpPD)
+                End If
+            End If
+
+        Next
+
+    End Sub
+
+
+    Private Function UpdateFromTemplates(
+         TemplateList As List(Of String),
+         tmpItems As List(Of PropertyData),
+         PropertySetActualNames As List(Of String)
+         ) As List(Of PropertyData)
+
+        ' ###### PROCESS TEMPLATES FOR CUSTOM PROPERTIES AND LOCALIZED NAMES ######
+        ' This needs to use SE, not SSDoc, so that localized names can be found
 
         ' ###### PROCESS TEMPLATES ######
 
         For Each TemplateName As String In TemplateList
 
-            tf = Not TemplateName = ""
-            tf = tf And FileIO.FileSystem.FileExists(TemplateName)
-            If Not tf Then
-                Continue For
-            End If
+            If Not IO.File.Exists(TemplateName) Then Continue For
 
-            Dim OpenReadOnly As Boolean = True
+            Dim PropertySets As SolidEdgeFileProperties.PropertySets
+            PropertySets = New SolidEdgeFileProperties.PropertySets
 
             Try
+                Dim OpenReadOnly As Boolean = True
                 PropertySets.Open(TemplateName, OpenReadOnly)
             Catch ex As Exception
+                If PropertySets IsNot Nothing Then PropertySets.Close()
                 MsgBox($"Could not open template '{TemplateName}'.  Exception: {ex.Message}", vbOKOnly)
                 Return Nothing
             End Try
 
-
             ' ###### PROCESS PROPERTY SETS ######
 
-            For Each PropertySetActualName In PropertySetActualNames
+            For Each PropsetActName As String In PropertySetActualNames
+
+                Dim PropertySet As SolidEdgeFileProperties.Properties
 
                 ' Not all files have all property sets.
                 Try
-                    PropertySet = CType(PropertySets.Item(PropertySetActualName), SolidEdgeFileProperties.Properties)
+                    PropertySet = CType(PropertySets.Item(PropsetActName), SolidEdgeFileProperties.Properties)
                 Catch ex As Exception
                     Continue For
                 End Try
 
-                If PropertySetActualName = "Custom" Then
-                    PropertySetHousekeeperName = PropertyData.PropertySetNameConstants.Custom
-                Else
-                    PropertySetHousekeeperName = PropertyData.PropertySetNameConstants.System
-                End If
-
-
                 ' ###### PROCESS PROPERTIES ######
+                ProcessPropertySet(tmpItems, PropertySet, PropsetActName)
 
-                For i = 0 To PropertySet.Count - 1
-                    Try
-                        Prop = CType(PropertySet.Item(i), SolidEdgeFileProperties.Property)
-                        PropName = Prop.Name
-                        PropID = Prop.ID
-
-                    Catch ex As Exception
-                        Dim s = "Error building PropertiesData: "
-                        s = $"{s} PropertySetName '{PropertySetActualName}', Item Number '{PropID}', PropName '{PropName}'.  Exception: {ex.Message}"
-                        MsgBox(s, vbOKOnly)
-                    End Try
-
-
-                    ' ###### LOCALIZED NAME CHECK ######
-
-                    tmpPropertyData = GetPropertyData(PropertySetActualName, PropID, tmpItems)
-
-                    If tmpPropertyData IsNot Nothing Then
-                        If Not tmpPropertyData.Name = PropName Then
-                            If Not PropName = Nothing Then  ' Not all properties have names.  Happens with User Profile entries and others.
-                                tmpPropertyData.Name = PropName
-                            Else
-                                PropName = tmpPropertyData.Name
-                            End If
-                        End If
-                    End If
-
-
-                    ' ###### DUPLICATE NAME CHECK ######
-
-                    tmpPropertyData = GetPropertyData(PropName, tmpItems)
-
-                    If tmpPropertyData IsNot Nothing Then
-                        tf = PropertySetActualName = "Custom"
-                        tf = tf And (Not tmpPropertyData.PropertySetName = PropertyData.PropertySetNameConstants.Custom)
-                        If tf Then
-                            tmpPropertyData.IsDuplicate = True
-                        End If
-                    End If
-
-
-                    ' ###### PROPERTY NOT FOUND CHECK ######
-
-                    If tmpPropertyData Is Nothing Then
-
-                        tf = PropertySetActualName = "Custom"
-                        tf = tf Or KnownSystemProps.Contains(PropName)  ' Keep from adding unwanted items like Creation Locale, etc.
-                        If tf Then
-
-                            tmpPropertyData = New PropertyData
-
-                            tmpPropertyData.Name = PropName
-                            tmpPropertyData.PropertySetName = PropertySetHousekeeperName
-                            tmpPropertyData.EnglishName = PropName
-                            tmpPropertyData.SSName = PropName
-                            tmpPropertyData.PropertySetActualName = PropertySetActualName
-                            If PropertySetActualName = "Custom" Then
-                                tmpPropertyData.PropID = -1
-                            Else
-                                tmpPropertyData.PropID = PropID
-                            End If
-                            tmpPropertyData.PropertySource = PropertyData.PropertySourceConstants.Auto
-                            tmpPropertyData.FavoritesListIdx = -1
-
-                            Dim PropTypeName As String = Prop.Value.GetType().Name
-
-                            Select Case PropTypeName
-                                Case "String"
-                                    tmpPropertyData.TypeName = PropertyData.TypeNameConstants._String
-                                Case "Int32"
-                                    tmpPropertyData.TypeName = PropertyData.TypeNameConstants._Integer
-                                Case "Double"
-                                    tmpPropertyData.TypeName = PropertyData.TypeNameConstants._Double
-                                Case "Boolean"
-                                    tmpPropertyData.TypeName = PropertyData.TypeNameConstants._Boolean
-                                Case "DateTime"
-                                    tmpPropertyData.TypeName = PropertyData.TypeNameConstants._DateTime
-                                Case Else
-                                    Dim s As String = $"In PropertiesDataPopulate, PropTypeName '{PropTypeName}' not recognized"
-                                    MsgBox(s, vbOKOnly)
-                            End Select
-
-                            tmpItems.Add(tmpPropertyData)
-
-
-                        End If
-                    End If
-
-                Next
+                If tmpItems Is Nothing Then
+                    If PropertySets IsNot Nothing Then PropertySets.Close()
+                    Return Nothing
+                End If
             Next
 
+            If PropertySets IsNot Nothing Then PropertySets.Close()
         Next
 
-
-        ''###### PROCESS MATERIAL CUSTOM PROPERTIES ######
-
-        'If IO.File.Exists(MaterialTable) Then
-        '    Dim SSMatTable As HCStructuredStorageDoc = Nothing
-        '    Dim CustomMaterialProperties As List(Of String)
-        '    Dim CustomMaterialPropertiesTypes As List(Of String)
-
-        '    Try
-        '        SSMatTable = New HCStructuredStorageDoc(MaterialTable)
-        '        SSMatTable.ReadMaterialTable()
-        '    Catch ex As Exception
-        '        If SSMatTable IsNot Nothing Then SSMatTable.Close()
-        '    End Try
-
-        '    If SSMatTable IsNot Nothing Then
-        '        CustomMaterialProperties = SSMatTable.GetMaterialCustomProps
-        '        CustomMaterialPropertiesTypes = SSMatTable.GetMaterialCustomPropsTypes
-        '        Dim PropertySetActualName As String = "MechanicalModeling"
-
-        '        For i = 0 To CustomMaterialProperties.Count - 1
-        '            PropName = CustomMaterialProperties(i)
-        '            Dim PropTypeName As String = CustomMaterialPropertiesTypes(i)
-
-        '            tmpPropertyData = GetPropertyData(PropName, tmpItems)
-
-        '            If tmpPropertyData Is Nothing Then
-        '                tmpPropertyData = New PropertyData
-
-        '                tmpPropertyData.Name = PropName
-        '                tmpPropertyData.PropertySetName = PropertyData.PropertySetNameConstants.System
-        '                tmpPropertyData.EnglishName = PropName
-        '                tmpPropertyData.SSName = PropName
-        '                tmpPropertyData.PropertySetActualName = PropertySetActualName
-        '                tmpPropertyData.PropID = -1
-        '                tmpPropertyData.PropertySource = PropertyData.PropertySourceConstants.Auto
-        '                tmpPropertyData.FavoritesListIdx = -1
-
-        '                Select Case PropTypeName
-        '                    Case "String"
-        '                        tmpPropertyData.TypeName = PropertyData.TypeNameConstants._String
-        '                    Case "Double"
-        '                        tmpPropertyData.TypeName = PropertyData.TypeNameConstants._Double
-        '                    Case Else
-        '                        Dim s As String = String.Format("In PropertiesDataPopulate, PropTypeName '{0}' not recognized", PropTypeName)
-        '                        MsgBox(s, vbOKOnly)
-        '                End Select
-
-        '                tmpItems.Add(tmpPropertyData)
-
-
-        '            End If
-        '        Next
-        '    End If
-
-        '    If SSMatTable IsNot Nothing Then SSMatTable.Close()
-        'End If
-
+        ' ###### REMOVE UNPOPULATED CUSTOM MATERIALS ######
 
         Dim tmptmpItems As New List(Of PropertyData)
         For Each Item As PropertyData In tmpItems
@@ -471,219 +453,185 @@ Public Class HCPropertiesData
 
         Return tmptmpItems
 
-        'Return tmpItems
+    End Function
+
+    Private Sub ProcessPropertySet(
+        ByRef tmpItems As List(Of PropertyData),
+        PropertySet As SolidEdgeFileProperties.Properties,
+        PropsetActName As String)
+
+        For i = 0 To PropertySet.Count - 1
+
+            Dim Prop As SolidEdgeFileProperties.Property = Nothing
+            Dim PropName As String = ""
+            Dim PropID As Integer
+
+            Try
+                Prop = CType(PropertySet.Item(i), SolidEdgeFileProperties.Property)
+                PropName = Prop.Name
+                PropID = Prop.ID
+            Catch ex As Exception
+                Dim s = "Error building PropertiesData: "
+                s = $"{s} PropertySetName '{PropsetActName}', Item Number '{PropID}', PropName '{PropName}'.  Exception: {ex.Message}"
+                MsgBox(s, vbOKOnly)
+                tmpItems = Nothing
+                Exit Sub
+            End Try
+
+            If Not PropsetActName = "Custom" Then
+                ' All System properties we want were previously added in Populate().
+                ' We just need the localized property name.
+
+                Dim tmpPD = GetPropertyData(PropsetActName, PropID, tmpItems)
+
+                If tmpPD Is Nothing Then Continue For
+
+                If Not tmpPD.Name = PropName Then
+                    If Not PropName = Nothing Then  ' Not all properties have names.  The User Profile properties, at least.
+                        tmpPD.Name = PropName
+                    End If
+                End If
+
+            Else ' It is Custom
+                Dim tmpPD = GetPropertyData(PropsetActName, PropName, tmpItems)
+
+                If tmpPD IsNot Nothing Then Continue For
+
+                tmpPD = New PropertyData With {
+                    .Name = PropName,
+                    .PropertySetName = PropertyData.PropertySetNameConstants.Custom,
+                    .EnglishName = PropName,
+                    .SSName = PropName,
+                    .PropertySetActualName = PropsetActName,
+                    .PropID = -1,
+                    .PropertySource = PropertyData.PropertySourceConstants.Auto,
+                    .FavoritesListIdx = -1,
+                    .TypeName = GetSEPropValueType(Prop)
+                }
+
+                tmpItems.Add(tmpPD)
+            End If
+        Next
+    End Sub
+
+    Private Function GetSEPropValueType(Prop As SolidEdgeFileProperties.Property) As PropertyData.TypeNameConstants
+        Dim TypeConstant As PropertyData.TypeNameConstants = PropertyData.TypeNameConstants._Unknown
+
+        Dim PropTypeName As String = Prop.Value.GetType().Name
+
+        Select Case PropTypeName
+            Case "String"
+                TypeConstant = PropertyData.TypeNameConstants._String
+            Case "Int32"
+                TypeConstant = PropertyData.TypeNameConstants._Integer
+            Case "Double"
+                TypeConstant = PropertyData.TypeNameConstants._Double
+            Case "Boolean"
+                TypeConstant = PropertyData.TypeNameConstants._Boolean
+            Case "DateTime"
+                TypeConstant = PropertyData.TypeNameConstants._DateTime
+            Case Else
+                Dim s As String = $"In PropertiesDataPopulate, PropTypeName '{PropTypeName}' not recognized"
+                MsgBox(s, vbOKOnly)
+        End Select
+
+        Return TypeConstant
 
     End Function
 
-    Public Sub Populate(TemplateList As List(Of String), MaterialTable As String)
-
-        Dim tmpItems As New List(Of PropertyData)
-
-        Dim PreviousFavoritesList As List(Of String) = GetFavoritesList()
-
-        Dim PropertySetActualName As String
-
-        Dim tmpPropertyData As PropertyData
-        Dim tmpPreviousPropertyData As PropertyData
-
-        Dim KnownSystemProps As New List(Of String)
-
-        Dim PropertySetActualNames As New List(Of String)
-        PropertySetActualNames.AddRange({"SummaryInformation", "DocumentSummaryInformation", "ExtendedSummaryInformation"})
-        PropertySetActualNames.AddRange({"ProjectInformation", "MechanicalModeling"})
-        ' Do Custom last to deal with duplicates
-        PropertySetActualNames.Add("Custom")
-
-        Dim PropID As Integer
-        Dim PropName As String
-
-
-        ' ###### GET KNOWN SYSTEM PROPERTIES ######
-
-        For Each PropertySetActualName In PropertySetActualNames
-            For PropID = 0 To 2500  ' Current max not including Custom is 27
-                tmpPropertyData = New PropertyData(PropertySetActualName, PropID)
-                If tmpPropertyData.Name IsNot Nothing Then
-                    tmpItems.Add(tmpPropertyData)
-                    KnownSystemProps.Add(tmpPropertyData.Name)
-                End If
-            Next
-            'For PropID = 0 To 500  ' Current max not including Custom is 27
-            '    tmpPropertyData = New PropertyData(PropertySetActualName, PropID)
-            '    If tmpPropertyData.Name IsNot Nothing Then
-            '        tmpItems.Add(tmpPropertyData)
-            '        KnownSystemProps.Add(tmpPropertyData.Name)
-            '    End If
-            'Next
-        Next
-
-
-        '' ###### PROCESS TEMPLATES FOR CUSTOM PROPERTIES AND LOCALIZED NAMES ######
-
-        tmpItems = UpdateFromTemplates(TemplateList, tmpItems, KnownSystemProps, MaterialTable)
-
-        If tmpItems Is Nothing Then
-            Exit Sub
-        End If
-
-        '' ###### ADD SPECIAL PROPERTIES ######
-
-        Dim PropNames As List(Of String) = {"File Name", "File Name (full path)", "File Name (no extension)"}.ToList
-
-        For Each PropName In PropNames
-
-            tmpPropertyData = GetPropertyData(PropName)
-
-            If tmpPropertyData Is Nothing Then
-
-                tmpPropertyData = New PropertyData
-                tmpItems.Add(tmpPropertyData)
-
-                tmpPropertyData.Name = PropName
-                tmpPropertyData.PropertySetName = PropertyData.PropertySetNameConstants.System
-                tmpPropertyData.PropertySetActualName = "System"
-                tmpPropertyData.PropID = -1
-                tmpPropertyData.EnglishName = PropName
-                tmpPropertyData.SSName = ""
-                tmpPropertyData.PropertySource = PropertyData.PropertySourceConstants.Auto
-                tmpPropertyData.FavoritesListIdx = -1
-                tmpPropertyData.TypeName = PropertyData.TypeNameConstants._String
-
-            Else
-                tmpItems.Add(tmpPropertyData)
-            End If
-        Next
-
-
-        ' ###### UPDATE FAVORITES ######
-
-        For i As Integer = 0 To PreviousFavoritesList.Count - 1
-            PropName = PreviousFavoritesList(i)
-
-            ' Check if it is already in tmpItems
-            tmpPropertyData = GetPropertyData(PropName, tmpItems)
-
-            If tmpPropertyData IsNot Nothing Then
-                ' If so, update FavoritesListIdx
-                tmpPropertyData.FavoritesListIdx = i
-
-            Else
-                ' If not in tmpItems, but in Items, add it.
-                tmpPreviousPropertyData = GetPropertyData(PropName)
-
-                If tmpPreviousPropertyData IsNot Nothing Then
-                    tmpPropertyData = New PropertyData
-                    tmpItems.Add(tmpPropertyData)
-
-                    tmpPropertyData.Name = PropName
-                    tmpPropertyData.PropertySetName = tmpPreviousPropertyData.PropertySetName
-                    tmpPropertyData.PropertySetActualName = tmpPreviousPropertyData.PropertySetActualName
-                    tmpPropertyData.PropID = tmpPreviousPropertyData.PropID
-                    tmpPropertyData.EnglishName = tmpPreviousPropertyData.EnglishName
-                    tmpPropertyData.SSName = tmpPreviousPropertyData.SSName
-                    tmpPropertyData.PropertySource = tmpPreviousPropertyData.PropertySource
-                    tmpPropertyData.TypeName = tmpPreviousPropertyData.TypeName
-                    tmpPropertyData.FavoritesListIdx = i
-                    tmpPropertyData.IsDuplicate = tmpPreviousPropertyData.IsDuplicate
-                End If
-            End If
-
-        Next
-
-        Me.Items = tmpItems
-
-    End Sub
 
     Public Sub UpdateFavorites(FavoritesList As List(Of String))
-
-        Dim PropName As String
-        Dim tmpPropertyData As PropertyData
 
         For Each Item As PropertyData In Me.Items
             Item.FavoritesListIdx = -1
         Next
 
         For idx As Integer = 0 To FavoritesList.Count - 1
-            PropName = FavoritesList(idx)
-            tmpPropertyData = GetPropertyData(PropName)
-            If tmpPropertyData IsNot Nothing Then
-                tmpPropertyData.FavoritesListIdx = idx
+            Dim PropSetNamePair = FavoritesList(idx)
+
+            Dim Result = SplitPropSetNamePair(PropSetNamePair)
+            Dim Propset = Result.Propset
+            Dim Propname = Result.Propname
+
+            Dim tmpPD = GetPropertyData(Propset, Propname)
+            If tmpPD IsNot Nothing Then
+                tmpPD.FavoritesListIdx = idx
             End If
         Next
 
     End Sub
 
-    Public Sub DeleteProp(PropName As String)
+    Public Sub DeleteProp(Propset As String, PropName As String)
         Dim tmpItems As New List(Of PropertyData)
 
         For Each Item As PropertyData In Me.Items
-            If Not Item.Name = PropName Then
+            If Not (Item.Name = PropName AndAlso Item.PropertySetName.ToString = Propset) Then
                 tmpItems.Add(Item)
             End If
         Next
+
+        MarkDuplicates(tmpItems)
 
         Me.Items = tmpItems
     End Sub
 
     Public Sub AddProp(
-        PropertySetActualName As String,
-        PropertyName As String,
+        Propset As String,
+        Propname As String,
         EnglishName As String,
         FavoritesListIdx As Integer)
 
-        Dim tmpPropertyData As PropertyData
+        ' Propset: ["System" | "Custom"]
 
-        Dim SystemPropertyList As New List(Of String)
-        SystemPropertyList.AddRange({"SummaryInformation", "ExtendedSummaryInformation", "DocumentSummaryInformation"})
-        SystemPropertyList.AddRange({"ProjectInformation", "MechanicalModeling"})
+        Dim PropsetConstant As PropertyData.PropertySetNameConstants
+        Dim OtherConstant As PropertyData.PropertySetNameConstants
 
-        Dim PropertySet As PropertyData.PropertySetNameConstants
-        Dim OriginalPropertySet As PropertyData.PropertySetNameConstants
-        Dim s As String
-
-        If SystemPropertyList.Contains(PropertySetActualName) Then
-            PropertySet = PropertyData.PropertySetNameConstants.System
-        ElseIf PropertySetActualName.ToLower = "system" Then
-            PropertySetActualName = ""
-            PropertySet = PropertyData.PropertySetNameConstants.System
+        If Propset.Equals("System", StringComparison.OrdinalIgnoreCase) Then
+            PropsetConstant = PropertyData.PropertySetNameConstants.System
+            OtherConstant = PropertyData.PropertySetNameConstants.Custom
         Else
-            PropertySet = PropertyData.PropertySetNameConstants.Custom
+            PropsetConstant = PropertyData.PropertySetNameConstants.Custom
+            OtherConstant = PropertyData.PropertySetNameConstants.System
         End If
 
-        tmpPropertyData = GetPropertyData(PropertyName)
+        Dim tmpPD As PropertyData = GetPropertyData(PropsetConstant.ToString, Propname)
 
-        If tmpPropertyData Is Nothing Then
+        If tmpPD Is Nothing Then
 
-            tmpPropertyData = New PropertyData
-            Me.Items.Add(tmpPropertyData)
+            Dim OtherPD As PropertyData = GetPropertyData(OtherConstant.ToString, Propname)
+            Dim Proceed As Boolean = True
 
-            tmpPropertyData.Name = PropertyName
-            tmpPropertyData.PropertySetName = PropertySet
-            tmpPropertyData.PropertySetActualName = PropertySetActualName
-            tmpPropertyData.PropID = -1
-            tmpPropertyData.EnglishName = EnglishName
-            tmpPropertyData.PropertySource = PropertyData.PropertySourceConstants.Manual
-            tmpPropertyData.FavoritesListIdx = FavoritesListIdx
-            tmpPropertyData.SSName = ""
-            tmpPropertyData.TypeName = PropertyData.TypeNameConstants._Unknown
+            If OtherPD IsNot Nothing Then
+                Dim s As String
+                s = $"The list already contains '{Propname}' in the '{OtherConstant.ToString}' property set. "
+                s = $"{s}Do you want to add a new property in the '{PropsetConstant.ToString}' property set?"
+                Dim Result As MsgBoxResult = MsgBox(s, vbYesNo)
+                If Not Result = vbYes Then Proceed = False
+            End If
+
+            If Proceed Then
+                tmpPD = New PropertyData With {
+                        .Name = Propname,
+                        .PropertySetName = PropsetConstant,
+                        .PropertySetActualName = PropsetConstant.ToString,
+                        .PropID = -1,
+                        .EnglishName = EnglishName,
+                        .PropertySource = PropertyData.PropertySourceConstants.Manual,
+                        .FavoritesListIdx = FavoritesListIdx,
+                        .SSName = "",
+                        .TypeName = PropertyData.TypeNameConstants._Unknown
+                    }
+
+                Me.Items.Add(tmpPD)
+
+                MarkDuplicates(Me.Items)
+            End If
 
         Else
-            OriginalPropertySet = tmpPropertyData.PropertySetName
-            If Not PropertySet = OriginalPropertySet Then
-                s = $"The list already contains '{PropertyName}' in the '{OriginalPropertySet}' property set. "
-                s = $"{s}Do you want to add the new property set '{PropertySet}'?"
-                Dim Result As MsgBoxResult = MsgBox(s, vbYesNo)
-                If Result = vbYes Then
-                    tmpPropertyData.IsDuplicate = True
-                    tmpPropertyData.EnglishName = EnglishName
-                    tmpPropertyData.PropertySource = PropertyData.PropertySourceConstants.Manual
-                    tmpPropertyData.FavoritesListIdx = FavoritesListIdx
-                End If
-            Else
-                s = $"The list already contains '{PropertyName}' in the '{OriginalPropertySet}' property set. "
-                s = $"{s}Adding that one instead."
-                MsgBox(s, vbOKOnly)
-            End If
+            Dim s As String = ""
+            s = $"The list already contains '{Propname}' in the '{PropsetConstant.ToString}' property set. "
+            s = $"{s}Adding that one instead."
+            MsgBox(s, vbOKOnly)
         End If
 
     End Sub
@@ -794,12 +742,21 @@ Public Class HCPropertiesData
         Return EnglishNames
     End Function
 
+    Public Function SplitPropSetNamePair(PropSetNamePair As String) As (Propset As String, Propname As String)
+        Dim Result = ("", "")
+
+        Dim Splitter As List(Of String) = PropSetNamePair.Split({"."c}, count:=2).ToList
+        If Splitter.Count = 2 Then
+            If Not (String.IsNullOrEmpty(Splitter(0)) OrElse String.IsNullOrEmpty(Splitter(1))) Then
+                Result = (Splitter(0), Splitter(1))
+            End If
+        End If
+
+        Return Result
+    End Function
 End Class
 
 Public Class PropertyData
-
-    ' ###### In case of a duplicate, 'IsDuplicate' = TRUE   ######
-    ' ###### and PropID will be for the 'System' property.  ######
 
     Public Property PropID As Integer
     Public Property PropertySetActualName As String
