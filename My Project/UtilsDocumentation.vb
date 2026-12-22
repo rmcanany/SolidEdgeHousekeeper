@@ -111,7 +111,6 @@ Public Class UtilsDocumentation
         Dim TaskListTrailer As String = "<!-- End -->"
         Dim Proceed As Boolean = True
         Dim i As Integer
-        Dim msg As String
 
         Dim ReadmeIn As String() = Nothing
         Dim ReadmeOut As New List(Of String)

@@ -5,11 +5,84 @@
 Public Class FormPropertyInputEditor
 
     Public Property JSONString As String
-    Public Property UCList As List(Of UCEditProperties)
+
+    Public Property Operations As EditPropertyOperations
+        Get
+            ' Read from the DataGridView
+
+            DGVSearches.EndEdit()
+
+            Dim tmpOperationsList As New EditPropertyOperations
+
+            For Each Row As DataGridViewRow In DGVSearches.Rows
+                If Not Row.IsNewRow Then
+
+                    Dim Result = Me.PropertiesData.SplitPropSetNamePair(DGVCellToString(Row.Cells("PropSetNamePair").Value))
+                    If Result.Propname = "" OrElse Result.Propset = "" Then Continue For
+
+                    Dim Operation As New EditPropertyOperation
+
+                    Operation.PropertySet = Result.Propset
+                    Operation.PropertyName = Result.Propname
+                    Operation.FindSearch = DGVCellToString(Row.Cells("FindSearch").Value)
+                    Operation.FindString = DGVCellToString(Row.Cells("FindString").Value)
+                    Operation.ReplaceSearch = DGVCellToString(Row.Cells("ReplaceSearch").Value)
+                    Operation.ReplaceString = DGVCellToString(Row.Cells("ReplaceString").Value).Replace(Chr(182), vbCrLf)
+
+                    tmpOperationsList.Items.Add(Operation)
+                End If
+            Next
+
+            Return tmpOperationsList
+
+        End Get
+        Set(value As EditPropertyOperations)
+            ' Populate the DataGridView
+
+            If Me.IsHandleCreated Then
+
+                DGVSearches.EndEdit()
+
+                DGVSearches.Rows.Clear()
+
+                Dim PropCol As DataGridViewComboBoxColumn = CType(DGVSearches.Columns("PropSetNamePair"), DataGridViewComboBoxColumn)
+                PropCol.Items.Clear()
+
+                PropCol.Items.Add("")
+                Dim tmpPropsList As List(Of String) = Nothing
+                If Not Me.ShowAllProps Then
+                    tmpPropsList = Me.PropertiesData.GetFavoritesList
+                Else
+                    tmpPropsList = Me.PropertiesData.GetAvailableList
+                End If
+
+                If tmpPropsList Is Nothing Then
+                    MsgBox("Error accessing properties data", vbOKOnly)
+                Else
+                    For Each tmpPropSetNamePair In tmpPropsList
+                        PropCol.Items.Add(tmpPropSetNamePair)
+                    Next
+
+                    For Each Operation As EditPropertyOperation In value.Items
+                        Dim tmpPropSetNamePair = Operation.PropSetNamePair
+                        Dim FindSearch = Operation.FindSearch
+                        Dim FindString = Operation.FindString
+                        Dim ReplaceSearch = Operation.ReplaceSearch
+                        Dim ReplaceString = Operation.ReplaceString.Replace(vbCrLf, Chr(182)).Replace(vbLf, Chr(182)).Replace(vbCr, Chr(182))
+
+                        If Not PropCol.Items.Contains(tmpPropSetNamePair) Then PropCol.Items.Add(tmpPropSetNamePair)
+
+                        DGVSearches.Rows.Add(tmpPropSetNamePair, FindSearch, FindString, ReplaceSearch, ReplaceString)
+                    Next
+
+                End If
+            End If
+        End Set
+    End Property
+
+    Public Property SavedSettings As EditPropertySavedSettings
     Public Property HelpURL As String
-    Public Property SavedSettingsDict As Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String)))
-    Public Property TemplatePropertyDict As Dictionary(Of String, Dictionary(Of String, String))
-    Public Property TemplatePropertyList As List(Of String)
+    'Public Property SavedSettingsDict As Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String)))
     Public Property PropertiesData As HCPropertiesData
 
     Private _ShowAllProps As Boolean
@@ -19,30 +92,30 @@ Public Class FormPropertyInputEditor
         End Get
         Set(value As Boolean)
             _ShowAllProps = value
-            If Me.PanelHeader IsNot Nothing Then
-                ButtonShowAllProps.Checked = value
+            If Me.IsHandleCreated Then
+                ButtonShowAllProps.Checked = _ShowAllProps
+                If _ShowAllProps Then
+                    ButtonShowAllProps.Image = My.Resources.Checked
+                Else
+                    ButtonShowAllProps.Image = My.Resources.Unchecked
+                End If
+                Me.Operations = Me.Operations ' Refreshes the list on the form.
+
             End If
         End Set
     End Property
 
-    'Dim t As Timer = New Timer()
+    Private SavedSettingsChanged As Boolean = False
 
-    Private Property MultiselectAnchorIdx As Integer
-
-    Public Sub New()
+    Public Sub New(_JSONString As String)
 
         ' This call is required by the designer.
         InitializeComponent()
 
         ' Add any initialization after the InitializeComponent() call.
 
-        Dim UC As New UtilsCommon
-
+        Me.JSONString = _JSONString
         Me.PropertiesData = Form_Main.PropertiesData
-        Me.TemplatePropertyList = Me.PropertiesData.GetFavoritesList
-
-        Me.UCList = New List(Of UCEditProperties)
-
     End Sub
 
 
@@ -52,69 +125,53 @@ Public Class FormPropertyInputEditor
         Dim w As String = "" ' Warnings
         Dim indent As String = "    "
 
-        Dim UtilsCommon As New UtilsCommon
+        Dim UC As New UtilsCommon
 
-        For Each UC As UCEditProperties In UCList
-
+        For Each Operation As EditPropertyOperation In Me.Operations.Items
             ' Ignore any with no PropertyName
-            If Not UC.PropertyName = "" Then
+            If Operation.PropertyName = "" Then Continue For
 
-                ' Blank FindString or ReplaceString is not an error.
+            If Operation.FindSearch = "" Then
+                s = $"{s}{indent}Select a Find Search Type for '{Operation.PropertyName}'{vbCrLf}"
+            End If
 
-                If UC.PropertySet = "" Then
-                    s = $"{s}{indent}Select a PropertySet for '{UC.PropertyName}'{vbCrLf}"
+            ' Blank FindString or ReplaceString is not an error.
+
+            If Not Operation.FindString = "" Then
+                If Not UC.CheckValidPropertyFormulas(Operation.FindString) Then
+                    s = $"{s}{indent}Property formula '{Operation.FindString}' missing 'System.' or 'Custom.'{vbCrLf}"
+                End If
+            End If
+
+            If Not Operation.FindSearch = "X" Then
+                If Operation.ReplaceSearch = "" Then
+                    s = $"{s}{indent}Select a Replace Search Type for '{Operation.PropertyName}'{vbCrLf}"
                 End If
 
-                If UC.FindSearch = "" Then
-                    s = $"{s}{indent}Select a Find Search Type for '{UC.PropertyName}'{vbCrLf}"
-                End If
-
-                If Not UC.FindString = "" Then
-                    If Not UtilsCommon.CheckValidPropertyFormulas(UC.FindString) Then
-                        s = $"{s}{indent}Property formula '{UC.FindString}' missing 'System.' or 'Custom.'{vbCrLf}"
-                    End If
-                End If
-
-                If Not UC.FindSearch = "X" Then
-                    If UC.ReplaceSearch = "" Then
-                        s = $"{s}{indent}Select a Replace Search Type for '{UC.PropertyName}'{vbCrLf}"
-                    End If
-
-                    If Not UC.ReplaceString = "" Then
-                        If Not UtilsCommon.CheckValidPropertyFormulas(UC.ReplaceString) Then
-                            s = $"{s}{indent}Property formula '{UC.ReplaceString}' missing 'System.' or 'Custom.'{vbCrLf}"
-                        End If
-                    End If
-
-                End If
-
-                If UC.ReplaceSearch = "EX" Then
-                    If Not (UC.ReplaceString.StartsWith("EXPRESSION_") Or UC.ReplaceString.StartsWith("SavedSetting:")) Then
-                        s = $"{s}{indent}'{UC.ReplaceString}' is not valid Expression syntax{vbCrLf}"
-                    End If
-                Else
-                    If (UC.ReplaceString.StartsWith("EXPRESSION_") Or UC.ReplaceString.StartsWith("SavedSetting:")) Then
-                        w = $"{w}{indent}Usually a '{UC.ReplaceSearch}' search does not use Expression syntax '{UC.ReplaceString}'{vbCrLf}"
-                    End If
-                End If
-
-                If Not (UC.FindSearch = "WC" Or UC.FindSearch = "X") Then
-                    If UC.FindString = "*" Then
-                        w = $"{w}{indent}Usually a find string '{UC.FindString}' is used with a 'WC' search{vbCrLf}"
+                If Not Operation.ReplaceString = "" Then
+                    If Not UC.CheckValidPropertyFormulas(Operation.ReplaceString) Then
+                        s = $"{s}{indent}Property formula '{Operation.ReplaceString}' missing 'System.' or 'Custom.'{vbCrLf}"
                     End If
                 End If
 
             End If
 
+            If Operation.ReplaceSearch = "EX" Then
+                If Not (Operation.ReplaceString.StartsWith("EXPRESSION_") Or Operation.ReplaceString.StartsWith("SavedSetting:")) Then
+                    s = $"{s}{indent}'{Operation.ReplaceString}' is not valid Expression syntax{vbCrLf}"
+                End If
+            Else
+                If (Operation.ReplaceString.StartsWith("EXPRESSION_") Or Operation.ReplaceString.StartsWith("SavedSetting:")) Then
+                    w = $"{w}{indent}Usually a '{Operation.ReplaceSearch}' search does not use Expression syntax '{Operation.ReplaceString}'{vbCrLf}"
+                End If
+            End If
+
+            If Not (Operation.FindSearch = "WC" Or Operation.FindSearch = "X") Then
+                If Operation.FindString = "*" Then
+                    w = $"{w}{indent}Usually a find string '{Operation.FindString}' is used with a 'WC' search{vbCrLf}"
+                End If
+            End If
         Next
-
-        If Not w = "" Then
-            w = $"Warning{vbCrLf}{w}{vbCrLf}Do you wish to continue?"
-            Dim Result = MsgBox(w, vbYesNo)
-            If Result = MsgBoxResult.No Then
-                InputsOK = False
-            End If
-        End If
 
         If Not s = "" Then
             InputsOK = False
@@ -122,112 +179,25 @@ Public Class FormPropertyInputEditor
             MsgBox(s, vbOKOnly)
         End If
 
+        If s = "" AndAlso Not w = "" Then
+            w = $"Warning{vbCrLf}{w}{vbCrLf}Do you wish to continue?"
+            Dim Result = MsgBox(w, vbYesNo)
+            If Result = MsgBoxResult.No Then
+                InputsOK = False
+            End If
+        End If
+
         Return InputsOK
     End Function
 
-    Private Function CreateJSONDict() As Dictionary(Of String, Dictionary(Of String, String))
-        Dim JSONDict As New Dictionary(Of String, Dictionary(Of String, String))
+    Private Function DGVCellToString(DGVCellValue As Object) As String
+        Dim OutString As String = ""
 
-        Dim i = 0
+        OutString = CStr(DGVCellValue)
+        If OutString Is Nothing Then OutString = ""
 
-        For Each UC As UCEditProperties In UCList
-            If Not UC.PropertyName = "" Then
-                Dim d = New Dictionary(Of String, String)
-                d("PropertySet") = UC.PropertySet
-                d("PropertyName") = UC.PropertyName
-                d("FindSearch") = UC.FindSearch
-                d("FindString") = UC.FindString
-                d("ReplaceSearch") = UC.ReplaceSearch
-                d("ReplaceString") = UC.ReplaceString
-
-                JSONDict(CStr(i)) = d
-
-                i += 1
-            End If
-        Next
-
-        Return JSONDict
+        Return OutString
     End Function
-
-    Public Sub PopulateUCList(JSONDict As Dictionary(Of String, Dictionary(Of String, String)))
-        Dim NewUC As UCEditProperties
-
-        Me.UCList.Clear()
-
-        For Each Key As String In JSONDict.Keys
-            NewUC = New UCEditProperties(Me)
-
-            NewUC.NotifyPropertyEditor = False
-
-            NewUC.PropertySet = JSONDict(Key)("PropertySet")
-            NewUC.PropertyName = JSONDict(Key)("PropertyName")
-            NewUC.FindSearch = JSONDict(Key)("FindSearch")
-            NewUC.FindString = JSONDict(Key)("FindString")
-            NewUC.ReplaceSearch = JSONDict(Key)("ReplaceSearch")
-            NewUC.ReplaceString = JSONDict(Key)("ReplaceString")
-            NewUC.Dock = DockStyle.Fill
-
-            UCList.Add(NewUC)
-
-            NewUC.NotifyPropertyEditor = True
-        Next
-
-    End Sub
-
-    Public Sub PopulateForm()
-
-        Dim JSONDict As New Dictionary(Of String, Dictionary(Of String, String))
-
-        Try
-            If Not (Me.JSONString = "" Or Me.JSONString = "{}") Then
-                JSONDict = Newtonsoft.Json.JsonConvert.DeserializeObject(Of Dictionary(Of String, Dictionary(Of String, String)))(Me.JSONString)
-            End If
-
-            PopulateUCList(JSONDict)
-        Catch ex As Exception
-        End Try
-
-        UpdateForm()
-
-    End Sub
-
-    Private Sub UpdateForm()
-        ExTableLayoutPanelSearches.Controls.Clear()
-        ExTableLayoutPanelSearches.RowStyles.Clear()
-
-        ' Shouldn't need this, but it doesn't work without it.
-        ExTableLayoutPanelSearches.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-
-        ' Not true, but it doesn't work without it.
-        ExTableLayoutPanelSearches.RowCount = 1
-
-        Dim NeedANewRow As Boolean = True
-
-        For Each UC As UCEditProperties In UCList
-            ExTableLayoutPanelSearches.RowCount += 1
-            ExTableLayoutPanelSearches.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-            ExTableLayoutPanelSearches.Controls.Add(UC)
-            If UC.PropertyName = "" Then
-                NeedANewRow = False
-            End If
-        Next
-
-        If NeedANewRow Then
-            AddRow()
-        End If
-
-    End Sub
-
-    Private Sub AddRow()
-        Dim NewUC As New UCEditProperties(Me)
-        NewUC.Dock = DockStyle.Fill
-        Me.UCList.Add(NewUC)
-
-        ExTableLayoutPanelSearches.RowCount += 1
-        ExTableLayoutPanelSearches.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-        ExTableLayoutPanelSearches.Controls.Add(NewUC)
-
-    End Sub
 
     Private Sub MoveRow(Direction As String)
 
@@ -239,366 +209,179 @@ Public Class FormPropertyInputEditor
         Dim SelectedRows As List(Of Integer) = GetSelectedRows()
 
         If SelectedRows.Count = 0 Then
-            MsgBox("No row is selected.  Select one by enabling its checkbox.")
+            MsgBox("No row is selected.  Click one or more row headers (first cell of the row) to select.", vbOKOnly)
             Exit Sub
         End If
         If Direction.ToLower = "up" And SelectedRows.Contains(0) Then Exit Sub
         If Direction.ToLower = "down" Then
-            ' Deal with NewRow
-            Dim tmpUC As UCEditProperties = UCList(UCList.Count - 1)
-            If tmpUC.PropertyName = "" Then
-                If SelectedRows.Contains(UCList.Count - 2) Then Exit Sub
-            Else
-                If SelectedRows.Contains(UCList.Count - 1) Then Exit Sub
-            End If
+            If SelectedRows.Contains(Me.DGVSearches.Rows.Count - 2) Then Exit Sub
         End If
 
-        Dim tmpUCList As New List(Of UCEditProperties)
-        For Each UC As UCEditProperties In UCList
-            tmpUCList.Add(UC)
+        Dim tmpRowList As New List(Of DataGridViewRow)
+        For Each Row As DataGridViewRow In Me.DGVSearches.Rows
+            If Not Row.IsNewRow Then tmpRowList.Add(Row)
         Next
 
         If Direction.ToLower = "up" Then
-
-            If Not MultiselectAnchorIdx = -1 Then MultiselectAnchorIdx -= 1
-
-            For i As Integer = 0 To tmpUCList.Count - 2  ' From top to second-from-bottom
-                Dim NextUC As UCEditProperties = tmpUCList(i + 1)
-                If NextUC.Selected Then
-                    Dim tmpUC As UCEditProperties = tmpUCList(i)
-                    tmpUCList(i) = NextUC
-                    tmpUCList(i + 1) = tmpUC
+            For i As Integer = 0 To tmpRowList.Count - 2  ' From top to second-from-bottom
+                Dim NextRow As DataGridViewRow = tmpRowList(i + 1)
+                If NextRow.Selected Then
+                    Dim tmpRow As DataGridViewRow = tmpRowList(i)
+                    tmpRowList(i) = NextRow
+                    tmpRowList(i + 1) = tmpRow
                 End If
             Next
         Else
-
-            If Not MultiselectAnchorIdx = -1 Then MultiselectAnchorIdx += 1
-
-            For i As Integer = tmpUCList.Count - 1 To 1 Step -1 ' From bottom to second-from-top
-                Dim PreviousUC As UCEditProperties = tmpUCList(i - 1)
-                Dim PProp = PreviousUC.PropertyName
-                If PreviousUC.Selected Then
-                    Dim tmpUC As UCEditProperties = tmpUCList(i)
-                    Dim tmpProp = tmpUC.PropertyName
-                    tmpUCList(i) = PreviousUC
-                    tmpUCList(i - 1) = tmpUC
+            For i As Integer = tmpRowList.Count - 1 To 1 Step -1 ' From bottom to second-from-top
+                Dim PreviousRow As DataGridViewRow = tmpRowList(i - 1)
+                'Dim PProp = PreviousUC.PropertyName
+                If PreviousRow.Selected Then
+                    Dim tmpRow As DataGridViewRow = tmpRowList(i)
+                    'Dim tmpProp = tmpUC.PropertyName
+                    tmpRowList(i) = PreviousRow
+                    tmpRowList(i - 1) = tmpRow
                 End If
             Next
         End If
 
-        Me.UCList = tmpUCList
+        Dim WasSelected As New List(Of Boolean)
+        For Each Row As DataGridViewRow In tmpRowList
+            WasSelected.Add(Row.Selected)
+        Next
 
-        UpdateForm()
+        Me.DGVSearches.Rows.Clear()
+        For i = 0 To tmpRowList.Count - 1
+            Dim Row As DataGridViewRow = tmpRowList(i)
+            DGVSearches.Rows.Add(Row)
+            Row.Selected = WasSelected(i)
+        Next
 
     End Sub
-
-    'Private Function GetSelectedRow() As Integer
-    '    Dim SelectedRow As Integer = -1
-
-    '    Dim i = 0
-    '    For Each UC As UCEditProperties In UCList
-    '        If UC.Selected Then
-    '            If UC.Selected Then SelectedRow = i
-    '            Exit For
-    '        End If
-    '        i += 1
-    '    Next
-
-    '    Return SelectedRow
-    'End Function
 
     Private Function GetSelectedRows() As List(Of Integer)
         Dim SelectedRows As New List(Of Integer)
 
         Dim i = 0
-        For Each UC As UCEditProperties In UCList
-            If UC.Selected Then
-                If UC.Selected Then SelectedRows.Add(i)
+        For Each Row As DataGridViewRow In Me.DGVSearches.Rows
+            If Not Row.IsNewRow Then
+                If Row.Selected Then
+                    If Row.Selected Then SelectedRows.Add(i)
+                End If
+                i += 1
             End If
-            i += 1
         Next
 
         Return SelectedRows
     End Function
 
-    Private Function GetUCIdx(UC As UCEditProperties) As Integer
-        Dim Idx As Integer
-        For i As Integer = 0 To UCList.Count - 1
-            Dim tmpUC As UCEditProperties = UCList(i)
-            If tmpUC Is UC Then
-                Idx = i
-                Exit For
-            End If
-        Next
-        Return Idx
-    End Function
-
-    Public Sub UCChanged(ChangedUC As UCEditProperties)
-
-        Dim NeedANewRow As Boolean = True
-
-        For Each UC As UCEditProperties In UCList
-            If UC.PropertyName = "" Then
-                NeedANewRow = False
-            End If
-        Next
-
-        If NeedANewRow Then
-            AddRow()
-        End If
-
-    End Sub
-
-    Public Sub UCSelectionChanged(ChangedUC As UCEditProperties, ModifierKeys As Windows.Forms.Keys)
-        Select Case ModifierKeys
-            Case Keys.None
-                MultiselectAnchorIdx = -1
-                Dim ChangedUCIdx As Integer = GetUCIdx(ChangedUC)
-
-                For i As Integer = 0 To UCList.Count - 1
-                    Dim tmpUC As UCEditProperties = UCList(i)
-                    tmpUC.NotifyPropertyEditor = False
-                    If i = ChangedUCIdx Then
-                        If ChangedUC.Selected Then
-                            MultiselectAnchorIdx = ChangedUCIdx
-                        End If
-                    Else
-                        tmpUC.Selected = False
-                    End If
-                    tmpUC.NotifyPropertyEditor = True
-                Next
-
-            Case Keys.Control
-                MultiselectAnchorIdx = -1
-                ' Nothing to do here
-
-            Case Keys.Shift
-                If Not MultiselectAnchorIdx = -1 Then
-                    Dim ChangedUCIDx As Integer = GetUCIdx(ChangedUC)
-                    If Not MultiselectAnchorIdx = ChangedUCIDx Then
-                        Dim IdxStart As Integer
-                        Dim IdxEnd As Integer
-                        If ChangedUCIDx > MultiselectAnchorIdx Then
-                            IdxStart = MultiselectAnchorIdx
-                            IdxEnd = ChangedUCIDx
-                        Else
-                            IdxStart = ChangedUCIDx
-                            IdxEnd = MultiselectAnchorIdx
-                        End If
-
-                        For i As Integer = 0 To UCList.Count - 1
-                            Dim tmpUC As UCEditProperties = UCList(i)
-                            tmpUC.NotifyPropertyEditor = False
-                            If i >= IdxStart And i <= IdxEnd Then
-                                tmpUC.Selected = True
-                            Else
-                                tmpUC.Selected = False
-                            End If
-                            tmpUC.NotifyPropertyEditor = True
-                        Next
-                    End If
-                End If
-
-        End Select
-
-        UCChanged(ChangedUC)
-
-    End Sub
-
-    'Private Sub MessageTimeOut(sMessage As String, sTitle As String, iSeconds As Integer)
-
-    '    Dim tmpForm As New Form
-    '    Dim tmpSize = New Size(200, 75)
-    '    tmpForm.Text = String.Empty
-    '    tmpForm.ControlBox = False
-    '    tmpForm.BackColor = Color.White
-
-    '    tmpForm.Size = tmpSize
-    '    tmpForm.StartPosition = FormStartPosition.Manual
-    '    tmpForm.Location = New Point(CInt(Me.Left + Me.Width / 2 - tmpForm.Width / 2), CInt(Me.Top + Me.Height / 2 - tmpForm.Height / 2))
-
-    '    Dim tmpLabel As New Label
-    '    tmpLabel.Font = New Font(Me.Font.Name, 8, FontStyle.Bold)
-    '    tmpLabel.Width = 180
-    '    tmpLabel.Dock = DockStyle.Fill
-    '    tmpLabel.TextAlign = ContentAlignment.MiddleCenter
-    '    tmpLabel.Text = "Expression copied to clipboard"
-    '    tmpForm.Controls.Add(tmpLabel)
-
-    '    tmpForm.Show(Me)
-
-    '    t.Start()
-
-    'End Sub
-
-    'Private Sub HandleTimerTick(sender As Object, e As EventArgs)
-
-    '    For Each item In Me.OwnedForms
-    '        item.Close()
-    '    Next
-
-    '    t.Stop()
-
-    'End Sub
-
 
     Private Sub FormPropertyInputEditor_Load(sender As Object, e As EventArgs) Handles MyBase.Load
 
-        'PopulateForm()
+        Dim ErrorLogger As New HCErrorLogger("Housekeeper")
+        Dim StartupLogger As Logger = ErrorLogger.AddFile("Startup")
 
-        't.Interval = 1500
-        'AddHandler t.Tick, AddressOf HandleTimerTick
-
-        Dim UP As New UtilsPreferences
-        Me.SavedSettingsDict = UP.GetEditPropertiesSavedSettings()
+        Me.SavedSettings = New EditPropertySavedSettings(Me.PropertiesData, StartupLogger)
 
         ComboBoxSavedSettings.Items.Add("")
-        For Each Key As String In Me.SavedSettingsDict.Keys
-            ComboBoxSavedSettings.Items.Add(Key)
+        For Each Name As String In Me.SavedSettings.Items.Keys
+            ComboBoxSavedSettings.Items.Add(Name)
         Next
 
-
-        If Me.JSONString.Contains("SavedSetting:") Then  'eg, SavedSetting:ParamFix
-            Dim Key As String = Me.JSONString.Replace("SavedSetting:", "")
-            If Me.SavedSettingsDict.Keys.Contains(Key) Then
-                Me.JSONString = Newtonsoft.Json.JsonConvert.SerializeObject(Me.SavedSettingsDict(Key))
-                ComboBoxSavedSettings.Text = Key
+        If Me.JSONString.StartsWith("SavedSetting:") Then  'eg, SavedSetting:ParamFix
+            Dim Name As String = Me.JSONString.Replace("SavedSetting:", "")
+            If Me.SavedSettings.Items.ContainsKey(Name) Then
+                ComboBoxSavedSettings.Text = Name
+                Me.Operations = Me.SavedSettings.Items(Name)
             Else
-                MsgBox($"Saved setting not found: '{Key}'", vbOKOnly)
+                Me.Operations = New EditPropertyOperations("", Me.PropertiesData, StartupLogger)
+                StartupLogger.AddMessage($"Warning: Saved setting not found '{Name}'")
             End If
+        Else
+            Me.Operations = New EditPropertyOperations(Me.JSONString, Me.PropertiesData, StartupLogger)
         End If
 
-        ' Check for imported template properties
-        Dim tf As Boolean
-
-        tf = Form_Main.PropertiesData Is Nothing
-        tf = tf Or Me.TemplatePropertyList Is Nothing
-
-        If Not tf Then
-            tf = Form_Main.PropertiesData.Items.Count = 0
-            'tf = tf Or Me.TemplatePropertyList.Count = 0
-        End If
-
-        If tf Then
+        ' Check that template properties have been populated
+        If Me.PropertiesData Is Nothing OrElse Me.PropertiesData.Items.Count = 0 Then
             Dim s = "Template properties required for this command not found. "
             s = $"{s}Populate them on the Configuration Tab -- Templates Page."
-            MsgBox(s, vbOKOnly)
+            StartupLogger.AddMessage(s)
+            ErrorLogger.ReportErrors(UseMessageBox:=True)
             Me.DialogResult = DialogResult.Cancel
+        Else
+            ErrorLogger.ReportErrors(UseMessageBox:=True)
         End If
-
-        PopulateForm()
 
 
     End Sub
 
     Private Sub ButtonOK_Click(sender As Object, e As EventArgs) Handles ButtonOK.Click
 
-        If CheckInputs() Then
+        If Not CheckInputs() Then Exit Sub
 
-            Me.PropertiesData = Form_Main.PropertiesData
+        Dim EndLogger As New HCErrorLogger("Housekeeper")
+        Dim SubLogger As Logger = EndLogger.AddFile("Parameter check")
 
-            Dim UP As New UtilsPreferences
-            UP.SaveEditPropertiesSavedSettings(Me.SavedSettingsDict)
+        Dim SavedName As String = ComboBoxSavedSettings.Text.Trim
 
-            Dim JSONDict As Dictionary(Of String, Dictionary(Of String, String))
-
-            JSONDict = CreateJSONDict()  ' Reads UCList contents
-
-            Dim SavedName As String = ComboBoxSavedSettings.Text.Trim
-
-            Dim tmpJSONString = Newtonsoft.Json.JsonConvert.SerializeObject(JSONDict)
-            If SavedName = "" Then
-                Me.JSONString = tmpJSONString
-            ElseIf Me.SavedSettingsDict.Keys.Contains(SavedName) Then
-                If tmpJSONString = Newtonsoft.Json.JsonConvert.SerializeObject(Me.SavedSettingsDict(SavedName)) Then
-                    Me.JSONString = $"SavedSetting:{SavedName}"
-                Else
-                    MsgBox($"The current form does not match Saved settings '{SavedName}' on file.  Please save it before continuing.")
-                    Exit Sub
-                End If
+        If SavedName = "" Then
+            ' TODO: Pass Operations object to and from the caller, not JSONString.
+            Me.JSONString = Me.Operations.ToJSON
+        ElseIf Me.SavedSettings.Items.ContainsKey(SavedName) Then
+            If Me.Operations.Equals(Me.SavedSettings.Items(SavedName)) Then
+                Me.JSONString = $"SavedSetting:{SavedName}"
             Else
-                MsgBox($"Saved settings does not contain '{SavedName}'.  Please save it before continuing.")
-                Exit Sub
+                SubLogger.AddMessage($"Saved setting out of date '{SavedName}'.  Please save it, or delete the name in the combobox.")
             End If
-
-            Me.DialogResult = DialogResult.OK
+        Else
+            SubLogger.AddMessage($"Saved setting not found '{SavedName}'.  Please save it, or delete the name in the combobox.")
         End If
 
+        SubLogger.AddMessage("Currently disabled.  Cancel instead.")
+
+        If EndLogger.HasErrors Then
+            EndLogger.ReportErrors(UseMessageBox:=True)
+            Exit Sub
+        End If
+
+        If SavedSettingsChanged Then
+            Dim SaveLogger As New HCErrorLogger("Housekeeper")
+            Dim SaveSubLogger As Logger = SaveLogger.AddFile("Save settings")
+
+            SavedSettings.Save(SaveSubLogger)
+
+            If SaveLogger.HasErrors Then
+                Dim s As String = ""
+                For Each Message As String In SaveSubLogger.GetMessages
+                    s = $"{s}{Message}{vbCrLf}"
+                Next
+                s = $"{s}{vbCrLf}Do you wish to continue?"
+                Dim Result = MsgBox(s, vbYesNo)
+                If Result = DialogResult.No Then
+                    Exit Sub
+                End If
+            End If
+
+        End If
+
+        Me.DialogResult = DialogResult.OK
     End Sub
 
     Private Sub ButtonCancel_Click(sender As Object, e As EventArgs) Handles ButtonCancel.Click
         Me.DialogResult = DialogResult.Cancel
     End Sub
 
-    Private Sub ToolStripButtonHelp_Click(sender As Object, e As EventArgs) Handles ToolStripButtonHelp.Click, ButtonHelp.Click
-        System.Diagnostics.Process.Start(Me.HelpURL)
-    End Sub
 
-    'Private Sub ToolStripButtonExpressionEditor_Click(sender As Object, e As EventArgs) Handles ToolStripButtonExpressionEditor.Click
+    Private Sub ComboBoxSavedSettings_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBoxSavedSettings.SelectedIndexChanged
+        Dim Name As String = ComboBoxSavedSettings.Text
 
-    '    Dim FEE As New FormExpressionEditor
-
-    '    Select Case Form_Main.ExpressionEditorLanguage
-    '        Case "VB"
-    '            FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.VB
-    '        Case "NCalc"
-    '            FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.SQL
-    '        Case Else
-    '            MsgBox($"Unrecognized expression editor language '{Form_Main.ExpressionEditorLanguage}'", vbOKOnly)
-    '    End Select
-
-    '    FEE.ShowDialog()
-
-    '    'Dim A = FEE.Formula.Replace(vbCrLf, "")
-    '    'A = A.Split(CType("\\", Char)).First
-
-    '    'If A <> "" Then
-    '    '    Clipboard.SetText(A)
-    '    '    MessageTimeOut("Expression copied in clipboard", "Expression editor", 1)
-    '    'End If
-    '    If Not FEE.Formula = "" Then
-    '        Dim A As String = $"EXPRESSION_{Form_Main.ExpressionEditorLanguage}{vbCrLf}{FEE.Formula}"
-    '        A = A.Split(CType("\\", Char)).First
-    '        A = A.Replace(vbCrLf, Chr(182))  ' Chr(182) is the extended ascii paragraph symbol
-
-    '        Clipboard.SetText(A)
-    '        MessageTimeOut("Expression copied to clipboard", "Expression editor", 1)
-    '    End If
-
-    'End Sub
-
-    Private Sub ToolStripButtonDeleteRow_Click(sender As Object, e As EventArgs) Handles ToolStripButtonDeleteRow.Click
-        Dim SelectedRows = GetSelectedRows()
-        Dim tmpUCList As New List(Of UCEditProperties)
-
-        If SelectedRows.Count = 0 Then
-            MsgBox("No row is selected.  Select one by enabling its checkbox.")
-        Else
-
-            MultiselectAnchorIdx = -1
-
-            For i = 0 To UCList.Count - 1
-                If Not SelectedRows.Contains(i) Then
-                    tmpUCList.Add(UCList(i))
-                End If
-            Next
-
-            UCList = tmpUCList
-
-            UpdateForm()
+        If Me.SavedSettings.Items.ContainsKey(Name) Then
+            Me.Operations = SavedSettings.Items(Name)
+            If Not ComboBoxSavedSettings.Items.Contains(Name) Then ComboBoxSavedSettings.Items.Add(Name)
         End If
-
-    End Sub
-
-    Private Sub ToolStripButtonUp_Click(sender As Object, e As EventArgs) Handles ToolStripButtonUp.Click
-        MoveRow("up")
-    End Sub
-
-    Private Sub ToolStripButtonDown_Click(sender As Object, e As EventArgs) Handles ToolStripButtonDown.Click
-        MoveRow("down")
     End Sub
 
     Private Sub ButtonSaveSettings_Click(sender As Object, e As EventArgs) Handles ButtonSaveSettings.Click
+
         Dim Name As String = ComboBoxSavedSettings.Text.Trim
         Dim Proceed As Boolean = True
 
@@ -610,13 +393,17 @@ Public Class FormPropertyInputEditor
             Dim Result = FTP.ShowDialog()
 
             If Result = DialogResult.OK Then
-                Name = FTP.TextBoxInput.Text
+                Name = FTP.TextBoxInput.Text.Trim
+                If Name = "" Then
+                    Proceed = False
+                    MsgBox("Name cannot be blank", vbOKOnly)
+                End If
             Else
                 Proceed = False
             End If
         End If
 
-        If Proceed And ComboBoxSavedSettings.Items.Contains(Name) Then
+        If Proceed And Me.SavedSettings.Items.ContainsKey(Name) Then
             Dim Result = MsgBox($"Name '{Name}' already exists.  Do you want to replace it?", vbYesNo)
             If Result = vbNo Then
                 Proceed = False
@@ -624,77 +411,152 @@ Public Class FormPropertyInputEditor
         End If
 
         If Proceed Then
-            Dim JSONDict As Dictionary(Of String, Dictionary(Of String, String))
-            JSONDict = CreateJSONDict()
-
-            SavedSettingsDict(Name) = JSONDict
-
-            If Not ComboBoxSavedSettings.Items.Contains(Name) Then
-                ComboBoxSavedSettings.Items.Add(Name)
-            End If
-
-        End If
-    End Sub
-
-    Private Sub ComboBoxSavedSettings_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBoxSavedSettings.SelectedIndexChanged
-        Dim Name As String = ComboBoxSavedSettings.Text
-        If SavedSettingsDict.Keys.Contains(Name) Then
-
-            PopulateUCList(SavedSettingsDict(Name))
-
-            UpdateForm()
-
+            If Not Me.SavedSettings.Items.ContainsKey(Name) Then ComboBoxSavedSettings.Items.Add(Name)
+            Me.SavedSettings.Items(Name) = Me.Operations
+            ComboBoxSavedSettings.Text = Name
+            SavedSettingsChanged = True
         End If
 
     End Sub
 
     Private Sub ButtonDeleteSetting_Click(sender As Object, e As EventArgs) Handles ButtonDeleteSetting.Click
         Dim Name As String = ComboBoxSavedSettings.Text
-        If SavedSettingsDict.Keys.Contains(Name) Then
-            SavedSettingsDict.Remove(Name)
-        End If
+
+        If Me.SavedSettings.Items.ContainsKey(Name) Then Me.SavedSettings.Items.Remove(Name)
         ComboBoxSavedSettings.Items.Remove(Name)
         ComboBoxSavedSettings.Text = ""
+        SavedSettingsChanged = True
     End Sub
 
-    Private Sub ButtonShowAll_Click(sender As Object, e As EventArgs) Handles ButtonShowAllProps.Click
 
-        Me.ShowAllProps = ButtonShowAllProps.Checked
+    Private Sub ToolStripButtonUp_Click(sender As Object, e As EventArgs) Handles ToolStripButtonUp.Click
+        MoveRow("up")
+    End Sub
 
-        Dim PreviousPropertyName As String
+    Private Sub ToolStripButtonDown_Click(sender As Object, e As EventArgs) Handles ToolStripButtonDown.Click
+        MoveRow("down")
+    End Sub
 
-        If ButtonShowAllProps.Checked Then
-            ButtonShowAllProps.Image = My.Resources.Checked
+    Private Sub ToolStripButtonDeleteRow_Click(sender As Object, e As EventArgs) Handles ToolStripButtonDeleteRow.Click
 
-            For i As Integer = 0 To UCList.Count - 1
-                UCList(i).NotifyPropertyEditor = False
-                PreviousPropertyName = UCList(i).ComboBoxPropertyName.Text
-                UCList(i).ComboBoxPropertyName.Items.Clear()
-                UCList(i).ComboBoxPropertyName.Items.Add("")
-                For Each Key As String In Form_Main.PropertiesData.GetAvailableList
-                    UCList(i).ComboBoxPropertyName.Items.Add(Key)
-                Next
+        Dim Count = Me.DGVSearches.SelectedRows.Count
 
-                UCList(i).ComboBoxPropertyName.Text = PreviousPropertyName
-                UCList(i).NotifyPropertyEditor = True
-            Next
+        If Count = 0 Then
+            MsgBox("No row is selected.  Click one or more row headers (first cell of the row) to select.", vbOKOnly)
         Else
-            ButtonShowAllProps.Image = My.Resources.Unchecked
-
-            For i As Integer = 0 To UCList.Count - 1
-                UCList(i).NotifyPropertyEditor = False
-                PreviousPropertyName = UCList(i).ComboBoxPropertyName.Text
-                UCList(i).ComboBoxPropertyName.Items.Clear()
-                UCList(i).ComboBoxPropertyName.Items.Add("")
-                For Each Key As String In Me.TemplatePropertyList
-                    UCList(i).ComboBoxPropertyName.Items.Add(Key)
-                Next
-                UCList(i).ComboBoxPropertyName.Text = PreviousPropertyName
-                UCList(i).NotifyPropertyEditor = True
+            For i = Count - 1 To 0 Step -1
+                Dim Row As DataGridViewRow = DGVSearches.SelectedRows(i)
+                If Not Row.IsNewRow Then
+                    DGVSearches.Rows.Remove(Row)
+                End If
             Next
         End If
 
     End Sub
 
+
+    Private Sub ButtonShowAll_Click(sender As Object, e As EventArgs) Handles ButtonShowAllProps.Click
+        Me.ShowAllProps = ButtonShowAllProps.Checked
+    End Sub
+
+
+    Private Sub DGVSearches_CellMouseUp(sender As Object, e As DataGridViewCellMouseEventArgs) Handles DGVSearches.CellMouseUp
+        If e.Button = MouseButtons.Right AndAlso e.RowIndex >= 0 AndAlso (e.ColumnIndex = 2 OrElse e.ColumnIndex = 4) Then
+
+            DGVSearches.ClearSelection()
+            DGVSearches.EndEdit()
+            DGVSearches.CurrentCell = DGVSearches.Rows(e.RowIndex).Cells(e.ColumnIndex)
+
+            ContextMenuStrip1.Show(Cursor.Position)
+        End If
+    End Sub
+
+    Private Sub DGVSearches_EditingControlShowing(sender As Object, e As DataGridViewEditingControlShowingEventArgs) Handles DGVSearches.EditingControlShowing
+        If TypeOf e.Control Is TextBox Then e.Control.ContextMenuStrip = ContextMenuStrip1
+    End Sub
+
+    Private Sub InsertPropertyToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles InsertPropertyToolStripMenuItem.Click
+
+        Dim CurrentContents = GetCurrentCellText()
+
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Me.PropertiesData
+
+        FPP.ShowDialog()
+
+        If FPP.DialogResult = DialogResult.OK Then
+            Me.PropertiesData = FPP.PropertiesData
+            Form_Main.PropertiesData = FPP.PropertiesData
+
+            SetCurrentCellText($"{CurrentContents}{FPP.PropertyString}")
+
+        End If
+
+        'DGVSearches.CurrentCell.Selected = False
+    End Sub
+
+    Private Sub InsertExpressionToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles InsertExpressionToolStripMenuItem.Click
+
+        Dim FES As New FormExpressionSelector
+
+        Dim Result As DialogResult = FES.ShowDialog
+
+        If Result = DialogResult.OK Then
+            Form_Main.ExpressionEditorLanguage = FES.SavedExpresssionLanguage
+
+            SetCurrentCellText(FES.OutputText)
+        End If
+
+    End Sub
+
+    Private Sub EditExpressionToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles EditExpressionToolStripMenuItem.Click
+
+        Dim FEE As New FormExpressionEditor
+
+        Select Case Form_Main.ExpressionEditorLanguage
+            Case "VB"
+                FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.VB
+            Case "NCalc"
+                FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.SQL
+            Case Else
+                FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.VB
+        End Select
+
+        FEE.InputText = GetCurrentCellText()
+
+        Dim Result As DialogResult = FEE.ShowDialog()
+
+        Me.PropertiesData = Form_Main.PropertiesData
+
+        If Result = DialogResult.OK Then
+
+            If Not FEE.OutputText = "" Then
+                Select Case FEE.TextEditorFormula.Language
+                    Case FastColoredTextBoxNS.Language.VB
+                        Form_Main.ExpressionEditorLanguage = "VB"
+                    Case FastColoredTextBoxNS.Language.SQL
+                        Form_Main.ExpressionEditorLanguage = "NCalc"
+                End Select
+
+                SetCurrentCellText(FEE.OutputText)
+            End If
+        End If
+
+    End Sub
+
+    Private Function GetCurrentCellText() As String
+        DGVSearches.BeginEdit(False)
+        Return DGVSearches.EditingControl.Text
+    End Function
+
+    Private Sub SetCurrentCellText(NewText As String)
+        DGVSearches.BeginEdit(False)
+        DGVSearches.EditingControl.Text = NewText
+        DGVSearches.EndEdit()
+    End Sub
+
+    Private Sub ToolStripButtonHelp_Click(sender As Object, e As EventArgs) Handles ToolStripButtonHelp.Click, ButtonHelp.Click
+        System.Diagnostics.Process.Start(Me.HelpURL)
+    End Sub
 
 End Class

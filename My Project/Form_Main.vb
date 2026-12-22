@@ -4844,8 +4844,9 @@ End Class
 
 ' JSONString = JsonConvert.SerializeObject(Me.SomeDict) Then
 
-' SomeDict = JsonConvert.DeserializeObject(Of Dictionary(Of String, Dictionary(Of String, String)))(JSONString)
+' JSONString = Newtonsoft.Json.JsonConvert.SerializeObject(LibCache, Newtonsoft.Json.Formatting.Indented)
 
+' SomeDict = JsonConvert.DeserializeObject(Of Dictionary(Of String, Dictionary(Of String, String)))(JSONString)
 
 ' ###### ENVIRONMENT VARIABLES: USER NAME, DATETIME  ######
 

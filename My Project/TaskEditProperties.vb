@@ -852,9 +852,7 @@ Public Class TaskEditProperties
 
         Select Case Name
             Case ControlNames.Edit.ToString '"Edit"
-                Dim FPIE As New FormPropertyInputEditor
-
-                FPIE.JSONString = Me.JSONString
+                Dim FPIE As New FormPropertyInputEditor(Me.JSONString)
                 FPIE.HelpURL = Me.HelpURL
 
                 FPIE.ShowDialog()
