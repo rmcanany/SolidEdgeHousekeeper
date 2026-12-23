@@ -79,7 +79,7 @@ Public Class EditPropertyOperations
                         End If
                     Catch ex As Exception
                         If ErrorLogger IsNot Nothing Then
-                            Dim s = "Error reading properties to edit"
+                            Dim s = $"Error reading properties to edit.  Exception: {ex.Message}"
                             If Not ErrorLogger.ContainsMessage(s) Then ErrorLogger.AddMessage(s)
                         End If
                     End Try
@@ -87,7 +87,7 @@ Public Class EditPropertyOperations
                 Next
             Catch ex As Exception
                 If ErrorLogger IsNot Nothing Then
-                    Dim s = "Error reading properties to edit"
+                    Dim s = $"Error reading properties to edit.  Exception: {ex.Message}"
                     If Not ErrorLogger.ContainsMessage(s) Then ErrorLogger.AddMessage(s)
                 End If
             End Try
@@ -189,7 +189,7 @@ Public Class EditPropertySavedSettings
             Try
                 IO.File.WriteAllText(Filename, JSONString)
             Catch ex As Exception
-                SaveLogger.AddMessage($"Could not save '{IO.Path.GetFileName(Filename)}'")
+                SaveLogger.AddMessage($"Could not save '{IO.Path.GetFileName(Filename)}'.  Exception: {ex.Message}")
             End Try
         End If
     End Sub
@@ -225,11 +225,14 @@ Public Class EditPropertySavedSettings
             ' Back up legacy format file.
             Dim UP As New UtilsPreferences
             Dim Filename = UP.GetEditPropertiesSavedSettingsFilename(CheckExisting:=False) ' C:\...\Preferences\edit_properties_saved_settings.json
+            Dim BackupOK As Boolean
             Dim NewFilename = Filename.Replace("edit_properties_saved_settings", "edit_properties_saved_settings_previous_format_backup")
             Try
                 IO.File.WriteAllText(NewFilename, JSONString)
+                BackupOK = True
             Catch ex As Exception
-                Me.ErrorLogger.AddMessage($"Unable to save backup of '{IO.Path.GetFileName(Filename)}'")
+                BackupOK = False
+                Me.ErrorLogger.AddMessage($"Unable to save backup of '{IO.Path.GetFileName(Filename)}'.  Exception: {ex.Message}")
             End Try
 
 
@@ -237,17 +240,28 @@ Public Class EditPropertySavedSettings
             Try
                 LegacyJSONDict = Newtonsoft.Json.JsonConvert.DeserializeObject(Of Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String))))(JSONString)
 
+                Dim ConvertLogger As Logger = Me.ErrorLogger.AddLogger("Convert saved settings")
                 For Each Name As String In LegacyJSONDict.Keys
 
                     Dim tmpJSONString = Newtonsoft.Json.JsonConvert.SerializeObject(LegacyJSONDict(Name))
-                    Dim tmpItem = New EditPropertyOperations(tmpJSONString, Me.PropertiesData, Me.ErrorLogger)
+                    Dim tmpItem = New EditPropertyOperations(tmpJSONString, Me.PropertiesData, ConvertLogger)
 
                     Me.Items(Name) = tmpItem
-
                 Next
+
+                If BackupOK AndAlso Not ConvertLogger.HasErrors Then
+                    Me.Save(ConvertLogger)
+                End If
+
+            Catch ex As Newtonsoft.Json.JsonException
+                If ErrorLogger IsNot Nothing Then
+                    Dim s = "Error reading properties to edit.  File format not recognized."
+                    If Not ErrorLogger.ContainsMessage(s) Then ErrorLogger.AddMessage(s)
+                End If
+
             Catch ex As Exception
                 If ErrorLogger IsNot Nothing Then
-                    Dim s = "Error reading properties to edit"
+                    Dim s = $"Error reading properties to edit.  Exception: {ex.Message}"
                     If Not ErrorLogger.ContainsMessage(s) Then ErrorLogger.AddMessage(s)
                 End If
             End Try

@@ -336,8 +336,6 @@ Public Class FormPropertyInputEditor
             SubLogger.AddMessage($"Saved setting not found '{SavedName}'.  Please save it, or delete the name in the combobox.")
         End If
 
-        SubLogger.AddMessage("Currently disabled.  Cancel instead.")
-
         If EndLogger.HasErrors Then
             EndLogger.ReportErrors(UseMessageBox:=True)
             Exit Sub

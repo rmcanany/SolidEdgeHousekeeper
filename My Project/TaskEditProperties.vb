@@ -98,6 +98,9 @@ Public Class TaskEditProperties
     End Property
 
 
+    Private Operations As EditPropertyOperations
+
+
     Enum ControlNames
         Edit
         JSONString
@@ -238,10 +241,9 @@ Public Class TaskEditProperties
 
         Dim Proceed As Boolean = True
 
-        Dim PropertiesToEditDict As Dictionary(Of String, Dictionary(Of String, String))
-        PropertiesToEditDict = GetPropertiesToEditDict()  ' Function populates TaskLogger if needed
+        Dim GetOperationsLogger As Logger = TaskLogger.AddLogger("Get properties to edit")
 
-        If PropertiesToEditDict Is Nothing Then Proceed = False
+        Proceed = GetOperations(GetOperationsLogger) ' Populates Me.Operations
 
         If Proceed Then
             If SEDoc IsNot Nothing Then
@@ -265,21 +267,15 @@ Public Class TaskEditProperties
                         For Each Member As SolidEdgeAssembly.AssemblyFamilyMember In Members
                             Members.ActivateMember(Member.MemberName)
                             SEApp.DoIdle()
-                            Proceed = DoFindReplace2(SEApp, SEDoc, Nothing, PropertiesToEditDict)
+                            Proceed = DoFindReplace2(SEApp, SEDoc, Nothing)
                             If Not Proceed Then Exit For
                         Next
                     End If
                 Else
-                    Proceed = DoFindReplace2(SEApp, SEDoc, Nothing, PropertiesToEditDict)
+                    Proceed = DoFindReplace2(SEApp, SEDoc, Nothing)
                 End If
-
-                'If Me.TaskLogger.HasErrors Then Proceed = False
-
             Else
-                Proceed = DoFindReplace2(Nothing, Nothing, SSDoc, PropertiesToEditDict)
-
-                'If Me.TaskLogger.HasErrors Then Proceed = False
-
+                Proceed = DoFindReplace2(Nothing, Nothing, SSDoc)
             End If
 
         End If
@@ -290,27 +286,26 @@ Public Class TaskEditProperties
     Private Function DoFindReplace2(
         SEApp As SolidEdgeFramework.Application,
         SEDoc As SolidEdgeFramework.SolidEdgeDocument,
-        SSDoc As HCStructuredStorageDoc,
-        PropertiesToEditDict As Dictionary(Of String, Dictionary(Of String, String))
+        SSDoc As HCStructuredStorageDoc
         ) As Boolean
 
-        'Dim Proceed As Boolean = True
-
-        For Each EditStepIdx As String In PropertiesToEditDict.Keys
+        Dim StepIdx As Integer = 0
+        For Each Operation As EditPropertyOperation In Me.Operations.Items
 
             Dim Proceed As Boolean = True  ' Resetting to True at each step, for a more complete error message.
 
-            Dim StepLogger As Logger = TaskLogger.AddLogger($"Edit Step {CInt(EditStepIdx) + 1}")
+            Dim StepLogger As Logger = TaskLogger.AddLogger($"Edit Step {StepIdx + 1}")
+            StepIdx += 1
 
 
             ' ####################### Get parameters #######################
 
-            Dim PropertyName As String = PropertiesToEditDict(EditStepIdx)("PropertyName")
-            Dim PropertySetName As String = PropertiesToEditDict(EditStepIdx)("PropertySet")
-            Dim FindSearchType As String = PropertiesToEditDict(EditStepIdx)("FindSearch")
-            Dim FindString As String = PropertiesToEditDict(EditStepIdx)("FindString")
-            Dim ReplaceSearchType As String = PropertiesToEditDict(EditStepIdx)("ReplaceSearch")
-            Dim ReplaceString As String = PropertiesToEditDict(EditStepIdx)("ReplaceString")
+            Dim PropertyName As String = Operation.PropertyName
+            Dim PropertySetName As String = Operation.PropertySet
+            Dim FindSearchType As String = Operation.FindSearch
+            Dim FindString As String = Operation.FindString
+            Dim ReplaceSearchType As String = Operation.ReplaceSearch
+            Dim ReplaceString As String = Operation.ReplaceString
 
 
             ' ####################### Get property data #######################
@@ -329,7 +324,6 @@ Public Class TaskEditProperties
 
             If Proceed Then
                 Proceed = DoFormulaSubstitution2(SEDoc, SSDoc, PropertyName, ReplaceSearchType, FindString, ReplaceString, StepLogger)
-                'If StepLogger.HasErrors Then Proceed = False
             End If
 
 
@@ -338,7 +332,6 @@ Public Class TaskEditProperties
             If Proceed Then
                 Proceed = DoReplacement2(SEDoc, SSDoc, PropertySetName, PropertyName, PropertyNameEnglish,
                                          FindSearchType, FindString, ReplaceSearchType, ReplaceString, StepLogger)
-                'If StepLogger.HasErrors Then Proceed = False
             End If
 
 
@@ -682,48 +675,52 @@ Public Class TaskEditProperties
     End Function
 
 
-    Private Function GetPropertiesToEditDict() As Dictionary(Of String, Dictionary(Of String, String))
+    Private Function GetOperations(SubLogger As Logger) As Boolean
 
-        Dim PropertiesToEditDict As Dictionary(Of String, Dictionary(Of String, String)) = Nothing
-        Dim PropertiesToEdit As String = ""
+        Dim Proceed As Boolean = True
 
-        Dim UC As New UtilsCommon
+        If Not IsValidOperationsJSONString(Me.JSONString) Then
+            Proceed = False
+            SubLogger.AddMessage("No properties provided")
+        Else
+            Dim tmpJSON = Me.JSONString
 
-        PropertiesToEdit = Me.JSONString
-
-        If Not (PropertiesToEdit = "" Or PropertiesToEdit = "{}") Then
-
-            '{"0":
-            '    {"PropertySet":"Custom",
-            '     "PropertyName":"hmk_Part_Number",
-            '     "FindSearch":"PT",
-            '     "FindString":"a",
-            '     "ReplaceSearch":"PT",
-            '     "ReplaceString":"b"},
-            ' "1":
-            '...
-            '}
-
-            If PropertiesToEdit.StartsWith("SavedSetting") Then
-                Dim UP As New UtilsPreferences
-                Dim EditPropertiesSavedSettingsDict = UP.GetEditPropertiesSavedSettings
-                Dim Key As String = Me.JSONString.Split(":"c)(1)
-                If EditPropertiesSavedSettingsDict.Keys.Contains(Key) Then
-                    PropertiesToEditDict = EditPropertiesSavedSettingsDict(Key)
+            If tmpJSON.StartsWith("SavedSetting:") Then
+                Dim SavedSettings = New EditPropertySavedSettings(Me.PropertiesData, SubLogger)
+                Dim Savename As String = tmpJSON.Replace("SavedSetting:", "")
+                If SavedSettings.Items.ContainsKey(Savename) Then
+                    Me.Operations = SavedSettings.Items(Savename)
                 Else
-                    Me.TaskLogger.AddMessage($"Saved setting not found '{Me.JSONString}'")
+                    Proceed = False
+                    SubLogger.AddMessage($"Saved setting not found '{Me.JSONString}'")
                 End If
-                Dim i = 0
             Else
-                PropertiesToEditDict = Newtonsoft.Json.JsonConvert.DeserializeObject(
-                    Of Dictionary(Of String, Dictionary(Of String, String)))(PropertiesToEdit)
+                Me.Operations = New EditPropertyOperations(tmpJSON, Me.PropertiesData, SubLogger)
+                If SubLogger.HasErrors Then Proceed = False
             End If
 
-        Else
-            TaskLogger.AddMessage("No properties provided")
+            If Proceed AndAlso Me.Operations.Items.Count = 0 Then
+                Proceed = False
+                SubLogger.AddMessage("No properties provided")
+            End If
         End If
 
-        Return PropertiesToEditDict
+        Return Proceed
+    End Function
+
+    Private Function IsValidOperationsJSONString(tmpOperationsJSONString As String) As Boolean
+        Dim Proceed As Boolean = True
+
+        Proceed = Not tmpOperationsJSONString.Trim = ""
+
+        If Proceed Then
+            If Not tmpOperationsJSONString.StartsWith("SavedSetting:") Then
+                Dim tmpOps = New EditPropertyOperations(tmpOperationsJSONString, Me.PropertiesData, Nothing)
+                Proceed = tmpOps.Items.Count > 0
+            End If
+        End If
+
+        Return Proceed
     End Function
 
 
@@ -819,7 +816,7 @@ Public Class TaskEditProperties
                 ErrorLogger.AddMessage("Select at least one type of file to process")
             End If
 
-            If (Me.JSONString = "") Or (Me.JSONString = "{}") Then
+            If Not IsValidOperationsJSONString(Me.JSONString) Then
                 ErrorLogger.AddMessage("Select at least one property to edit")
             End If
 

@@ -727,31 +727,6 @@ Public Class UtilsPreferences
 
     End Function
 
-    Public Sub SaveEditPropertiesSavedSettings(
-        EditPropertiesSavedSettingsDict As Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String))))
-
-        Dim JSONString As String
-        Dim Filename = GetEditPropertiesSavedSettingsFilename(CheckExisting:=False)
-
-        JSONString = Newtonsoft.Json.JsonConvert.SerializeObject(EditPropertiesSavedSettingsDict)
-        IO.File.WriteAllText(Filename, JSONString)
-
-    End Sub
-
-    Public Function GetEditPropertiesSavedSettings() As Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String)))
-        Dim EditPropertiesSavedSettingsDict As New Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String)))
-        Dim JSONString As String
-        Dim Filename = GetEditPropertiesSavedSettingsFilename(CheckExisting:=True)
-
-        If Not Filename = "" Then
-            JSONString = IO.File.ReadAllText(Filename)
-            EditPropertiesSavedSettingsDict = Newtonsoft.Json.JsonConvert.DeserializeObject(
-                Of Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String))))(JSONString)
-        End If
-
-        Return EditPropertiesSavedSettingsDict
-    End Function
-
 
 
     '###### PROPERTY FILTERS ######
