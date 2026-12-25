@@ -1682,13 +1682,13 @@ Public Class Form_Main
         If Not tf Then
             Dim FPF As New FormPropertyFilter
 
-            FPF.PropertyFilters = Me.PropertyFilters
+            FPF.SavedSettings = Me.PropertyFilters.Copy
             FPF.PropertyFilterIncludeDraftModel = Me.PropertyFilterIncludeDraftModel
             FPF.PropertyFilterIncludeDraftItself = Me.PropertyFilterIncludeDraftItself
             FPF.ShowDialog()
 
             If FPF.DialogResult = DialogResult.OK Then
-                Me.PropertyFilters = FPF.PropertyFilters
+                Me.PropertyFilters = FPF.SavedSettings
                 Me.PropertyFilterIncludeDraftModel = FPF.PropertyFilterIncludeDraftModel
                 Me.PropertyFilterIncludeDraftItself = FPF.PropertyFilterIncludeDraftItself
                 ListViewFilesOutOfDate = True

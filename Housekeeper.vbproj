@@ -388,12 +388,6 @@
     <Compile Include="My Project\UCEditVariables.vb">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="My Project\UCPropertyFilter.Designer.vb">
-      <DependentUpon>UCPropertyFilter.vb</DependentUpon>
-    </Compile>
-    <Compile Include="My Project\UCPropertyFilter.vb">
-      <SubType>UserControl</SubType>
-    </Compile>
     <Compile Include="My Project\UtilsPowerShell.vb" />
     <Compile Include="My Project\UtilsPreferences.vb" />
     <Compile Include="My Project\UtilsPropertyFilters.vb" />
@@ -538,9 +532,6 @@
     </EmbeddedResource>
     <EmbeddedResource Include="My Project\UCEditVariables.resx">
       <DependentUpon>UCEditVariables.vb</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="My Project\UCPropertyFilter.resx">
-      <DependentUpon>UCPropertyFilter.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="My Project\UCTaskControl.resx">
       <DependentUpon>UCTaskControl.vb</DependentUpon>

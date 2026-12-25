@@ -387,7 +387,7 @@ Public Class UtilsPropertyFilters
         s = s.Replace("AND", "-AND")
         s = s.Replace("OR", "-OR")
         s = s.Replace("NOT", "-NOT")
-        s = s.Replace("XOR", "-XOR")
+        s = s.Replace("X-OR", "-XOR") ' Fix the 'OR' error.
 
         's1 = s(0)
 

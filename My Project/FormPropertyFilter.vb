@@ -2,23 +2,142 @@
 
 Public Class FormPropertyFilter
 
-    Private _PropertyFilters As PropertyFilters
-    Public Property PropertyFilters As PropertyFilters
+    Private _SavedSettings As PropertyFilters
+    Public Property SavedSettings As PropertyFilters
         Get
-            Return _PropertyFilters
+            Return _SavedSettings
         End Get
         Set(value As PropertyFilters)
-            _PropertyFilters = value
-
-            Me.PropertyFilter = Me.PropertyFilters.GetActivePropertyFilter
+            _SavedSettings = value
+            Me.PropertyFilter = Me.SavedSettings.GetActivePropertyFilter
         End Set
     End Property
 
     Public Property PropertyFilter As HCPropertyFilter
-    Public Property UCList As List(Of UCPropertyFilter)
+        Get
+            ' Read from the DataGridView
+
+            ' Column names
+            'VariableName
+            'PropSetNamePair
+            'Comparison
+            'Value
+
+            DGVOperations.EndEdit()
+
+            Dim tmpPropertyFilter As New HCPropertyFilter
+            tmpPropertyFilter.Name = ""
+            tmpPropertyFilter.IsActiveFilter = True
+            tmpPropertyFilter.Formula = Me.Formula
+
+            For Each Row As DataGridViewRow In DGVOperations.Rows
+                If Not Row.IsNewRow Then
+
+                    Dim Result = Me.PropertiesData.SplitPropSetNamePair(DGVCellToString(Row.Cells("PropSetNamePair").Value))
+                    If Result.Propname = "" OrElse Result.Propset = "" Then Continue For
+
+                    Dim PropertyData = Me.PropertiesData.GetPropertyData(Result.Propset, Result.Propname)
+                    If PropertyData Is Nothing Then
+                        PropertyData = Me.PropertiesData.GetPropertyData(Result.Propname)
+                    End If
+
+                    'If PropertyData Is Nothing Then do_something
+
+                    Dim Condition As New PropertyFilterCondition
+
+                    Condition.VariableName = DGVCellToString(Row.Cells("VariableName").Value) ' "A", "B", etc.  Used in property filter formulas.
+                    Condition.PropertySetName = PropertySetNameStringToEnum(Result.Propset)
+                    Condition.PropertySetActualName = If(PropertyData?.PropertySetActualName, "") ' "SummaryInformation", "Custom", etc.
+                    Condition.PropertyName = Result.Propname  ' "Title", "Titolo", etc.
+                    Condition.EnglishName = If(PropertyData?.EnglishName, "") ' "Title", etc.
+                    Condition.Comparison = ComparisonNameToEnum(DGVCellToString(Row.Cells("Comparison").Value))
+                    Condition.Value = DGVCellToString(Row.Cells("Value").Value) ' "aluminum", "%{System.Material|R1}", etc.
+
+                    tmpPropertyFilter.Conditions.Add(Condition)
+                    End If
+            Next
+
+            Return tmpPropertyFilter
+        End Get
+
+        Set(value As HCPropertyFilter)
+            If Me.IsHandleCreated Then
+
+                UpdatingDGVOperations = True
+
+                DGVOperations.EndEdit()
+                DGVOperations.Rows.Clear()
+
+                Dim PropCol As DataGridViewComboBoxColumn = CType(DGVOperations.Columns("PropSetNamePair"), DataGridViewComboBoxColumn)
+                PropCol.Items.Clear()
+
+                PropCol.Items.Add("")
+                Dim tmpPropsList As List(Of String) = Nothing
+                If Not Me.ShowAllProps Then
+                    tmpPropsList = Me.PropertiesData.GetFavoritesList
+                Else
+                    tmpPropsList = Me.PropertiesData.GetAvailableList
+                End If
+
+                If tmpPropsList Is Nothing Then
+                    MsgBox("Error accessing properties data", vbOKOnly)
+                Else
+                    For Each tmpPropSetNamePair In tmpPropsList
+                        PropCol.Items.Add(tmpPropSetNamePair)
+                    Next
+
+                    Dim Count = 1
+                    For Each Condition As PropertyFilterCondition In value.Conditions
+                        Dim tmpVariableName As String = NumberToAlpha(Count)
+                        Condition.VariableName = tmpVariableName
+                        Dim tmpPropSetNamePair As String = $"{Condition.PropertySetName.ToString}.{Condition.PropertyName}"
+
+                        Dim tmpComparison As String = ComparisonEnumToName(Condition.Comparison)
+                        Dim tmpValue As String = Condition.Value
+
+                        If Not PropCol.Items.Contains(tmpPropSetNamePair) Then PropCol.Items.Add(tmpPropSetNamePair)
+
+                        Dim RowIdx = DGVOperations.Rows.Add(tmpVariableName, tmpPropSetNamePair, tmpComparison, tmpValue)
+
+                        Dim PropertyData = Me.PropertiesData.GetPropertyData(Condition.PropertySetName.ToString, Condition.PropertyName)
+                        If PropertyData Is Nothing Then
+                            PropertyData = Me.PropertiesData.GetPropertyData(Condition.PropertyName)
+                        End If
+
+                        If PropertyData Is Nothing Then
+                            Dim tmpRow As DataGridViewRow = DGVOperations.Rows(RowIdx)
+                            tmpRow.Cells("PropSetNamePair").Style.BackColor = Color.Gainsboro
+                        End If
+
+                        Count += 1
+                    Next
+
+                    Me.Formula = FormatFormula(value.Formula)
+
+                End If
+
+                UpdatingDGVOperations = False
+            End If
+        End Set
+    End Property
+
     Public Property HelpURL As String
-    Public Property FavoritesList As List(Of String)
+
+    Private _Formula As String
     Public Property Formula As String
+        Get
+            Return _Formula
+        End Get
+        Set(value As String)
+
+            If value Is Nothing Then value = ""
+            _Formula = FormatFormula(value)
+
+            If Me.IsHandleCreated Then
+                TextBoxFormula.Text = _Formula
+            End If
+        End Set
+    End Property
 
     Private _ShowAllProps As Boolean
     Public Property ShowAllProps As Boolean
@@ -27,8 +146,14 @@ Public Class FormPropertyFilter
         End Get
         Set(value As Boolean)
             _ShowAllProps = value
-            If Me.PanelHeader IsNot Nothing Then
-                ButtonShowAllProps.Checked = value
+            If Me.IsHandleCreated Then
+                ButtonShowAllProps.Checked = _ShowAllProps
+                If _ShowAllProps Then
+                    ButtonShowAllProps.Image = My.Resources.Checked
+                Else
+                    ButtonShowAllProps.Image = My.Resources.Unchecked
+                End If
+                Me.PropertyFilter = Me.PropertyFilter ' Refreshes the list on the form.
             End If
         End Set
     End Property
@@ -38,7 +163,9 @@ Public Class FormPropertyFilter
 
     Private Property MultiselectAnchorIdx As Integer
 
+    Private Property PropertiesData As HCPropertiesData
 
+    Private UpdatingDGVOperations As Boolean
 
     Public Sub New()
 
@@ -47,29 +174,19 @@ Public Class FormPropertyFilter
 
         ' Add any initialization after the InitializeComponent() call.
 
+        Me.PropertiesData = Form_Main.PropertiesData
+
         Dim UC As New UtilsCommon
-
-        Me.FavoritesList = Form_Main.PropertiesData.GetFavoritesList
-
-        Dim UP As New UtilsPreferences
-
-        Me.UCList = New List(Of UCPropertyFilter)
 
         Dim UD As New UtilsDocumentation
         Dim Tag = "filtering"
         Me.HelpURL = UD.GenerateVersionURL(Tag)
 
-
         ' Check if the Properties were imported from templates
         Dim tf As Boolean
-
-        tf = Form_Main.PropertiesData Is Nothing
-        tf = tf Or Me.FavoritesList Is Nothing
-
-        If Not tf Then
-            tf = Form_Main.PropertiesData.Items.Count = 0
-            'tf = tf Or Me.FavoritesList.Count = 0
-        End If
+        tf = Me.PropertiesData Is Nothing
+        tf = tf OrElse Me.PropertiesData.GetFavoritesList Is Nothing
+        tf = tf OrElse Me.PropertiesData.Items.Count = 0
 
         If tf Then
             Dim s = "Template properties required for this command not found. "
@@ -78,7 +195,6 @@ Public Class FormPropertyFilter
             Exit Sub
         End If
 
-
     End Sub
 
 
@@ -86,31 +202,51 @@ Public Class FormPropertyFilter
         Dim InputsOK As Boolean = True
         Dim s As String = ""
         Dim indent As String = "    "
-        Dim UtilsCommon = New UtilsCommon
+
+        Dim UC = New UtilsCommon
 
         If Not (Me.PropertyFilterIncludeDraftModel Or Me.PropertyFilterIncludeDraftItself) Then
             s = $"{s}{indent}Select how to search Draft files (on the Options dialog){vbCrLf}"
         End If
 
-        For Each UC As UCPropertyFilter In UCList
+        Dim tmpPropertyFilter = Me.PropertyFilter
 
-            ' Ignore any with no PropertyName
-            If Not UC.PropertyName = "" Then
+        For Each Condition As PropertyFilterCondition In tmpPropertyFilter.Conditions
+            If Condition.PropertyName = "" Then Continue For
 
-                If UC.PropertySet = "" Then
-                    s = $"{s}{indent}Select a PropertySet for '{UC.PropertyName}'{vbCrLf}"
+            If Condition.PropertySetName.ToString = "" Then
+                s = $"{s}{indent}Select a PropertySet for '{Condition.PropertyName}'{vbCrLf}"
+            End If
+
+            If Condition.Comparison = PropertyFilterCondition.ComparisonConstants.Unknown Then
+                s = $"{s}{indent}Select a Comparison for '{Condition.PropertyName}'{vbCrLf}"
+            End If
+
+            If Not Condition.Value = "" Then
+                If Not UC.CheckValidPropertyFormulas(Condition.Value) Then
+                    s = $"{s}{indent}Property formula '{Condition.Value}' missing 'System.' or 'Custom.'{vbCrLf}"
+                End If
+            End If
+        Next
+
+        For Each Row As DataGridViewRow In DGVOperations.Rows
+            If Row.IsNewRow Then Continue For
+
+            Dim Rowname = DGVCellToString(Row.Cells("VariableName").Value)
+
+            Dim tmpPropertySetNamePair = DGVCellToString(Row.Cells("PropSetNamePair").Value)
+            Dim Result = Me.PropertiesData.SplitPropSetNamePair(tmpPropertySetNamePair)
+            If Result.Propname = "" Then
+                s = $"{s}{indent}No property specified in row '{Rowname}'{vbCrLf}"
+            Else
+                Dim PropertyData = Me.PropertiesData.GetPropertyData(Result.Propset, Result.Propname)
+                If PropertyData Is Nothing Then
+                    PropertyData = Me.PropertiesData.GetPropertyData(Result.Propname)
                 End If
 
-                If UC.Comparison = "" Then
-                    s = $"{s}{indent}Set a Comparison for '{UC.PropertyName}'{vbCrLf}"
+                If PropertyData Is Nothing Then
+                    s = $"{s}{indent}Row '{Rowname}' unknown property '{tmpPropertySetNamePair}'{vbCrLf}"
                 End If
-
-                If Not UC.Value = "" Then
-                    If Not UtilsCommon.CheckValidPropertyFormulas(UC.Value) Then
-                        s = $"{s}{indent}Property formula '{UC.Value}' missing 'System.' or 'Custom.'{vbCrLf}"
-                    End If
-                End If
-
             End If
 
         Next
@@ -124,183 +260,41 @@ Public Class FormPropertyFilter
         Return InputsOK
     End Function
 
-    Private Function UpdatePropertyFilterFromForm() As HCPropertyFilter
 
-        For Each PF As HCPropertyFilter In Me.PropertyFilters.Items
-            PF.IsActiveFilter = False
-        Next
+    Private Function FormatFormula(tmpFormula As String) As String
+        ' Formats tmpFormula to be compatible with the boolean parsing function.
 
-        Dim Name As String = ComboBoxSavedSettings.Text
+        If tmpFormula Is Nothing Then tmpFormula = ""
 
-        Dim tmpPropertyFilter As HCPropertyFilter = Me.PropertyFilters.GetPropertyFilter(Name)
+        Dim FormattedFormula = tmpFormula.ToUpper
 
-        If tmpPropertyFilter Is Nothing Then
-            tmpPropertyFilter = New HCPropertyFilter
-            tmpPropertyFilter.Name = ComboBoxSavedSettings.Text
-        End If
+        FormattedFormula = FormattedFormula.Replace("(", " ( ")
+        FormattedFormula = FormattedFormula.Replace(")", " ) ")
 
-        tmpPropertyFilter.IsActiveFilter = True
-        tmpPropertyFilter.Formula = UCList(0).Formula
+        Dim PreviousCharCount As Integer = FormattedFormula.Count
+        Dim CharCount As Integer = 0
+        While PreviousCharCount > CharCount
+            PreviousCharCount = FormattedFormula.Count
+            FormattedFormula = FormattedFormula.Replace("  ", " ")
+            CharCount = FormattedFormula.Count
+        End While
 
-        tmpPropertyFilter.Conditions.Clear()
+        FormattedFormula = FormattedFormula.Trim()
+        FormattedFormula = $" {FormattedFormula} "
 
-        Dim i = 0
-
-        For Each UC As UCPropertyFilter In UCList
-            If Not UC.PropertyName = "" Then
-
-                Dim C As New PropertyFilterCondition
-
-                tmpPropertyFilter.Conditions.Add(C)
-
-                C.VariableName = UC.Variable
-
-                Select Case UC.PropertySet
-                    Case "System"
-                        C.PropertySetName = PropertyFilterCondition.PropertySetNameConstants.System
-                    Case "Custom"
-                        C.PropertySetName = PropertyFilterCondition.PropertySetNameConstants.Custom
-                End Select
-
-                C.PropertyName = UC.PropertyName
-
-                Select Case UC.Comparison
-                    Case "contains"
-                        C.Comparison = PropertyFilterCondition.ComparisonConstants.Contains
-                    Case "is_exactly"
-                        C.Comparison = PropertyFilterCondition.ComparisonConstants.IsExactly
-                    Case "wildcard_match"
-                        C.Comparison = PropertyFilterCondition.ComparisonConstants.WildcardMatch
-                    Case "regex_match"
-                        C.Comparison = PropertyFilterCondition.ComparisonConstants.RegexMatch
-                    Case ">"
-                        C.Comparison = PropertyFilterCondition.ComparisonConstants.GreaterThan
-                    Case "<"
-                        C.Comparison = PropertyFilterCondition.ComparisonConstants.LessThan
-                End Select
-
-                C.Value = UC.Value
-
-
-            End If
-        Next
-
-        Return tmpPropertyFilter
+        Return FormattedFormula
     End Function
 
-    Public Sub PopulateUCList(tmpPropertyFilter As HCPropertyFilter)
+    Private Function FormulaCheckSyntax(tmpFormula As String) As Boolean
 
-        Dim NewUC As UCPropertyFilter
+        tmpFormula = FormatFormula(tmpFormula).Trim
 
-        Me.UCList.Clear()
-
-        For Each Condition As PropertyFilterCondition In tmpPropertyFilter.Conditions
-            NewUC = New UCPropertyFilter(Me)
-
-            NewUC.NotifyPropertyFilter = False
-
-            NewUC.Variable = Condition.VariableName
-
-            Select Case Condition.PropertySetName
-                Case PropertyFilterCondition.PropertySetNameConstants.Custom
-                    NewUC.PropertySet = "Custom"
-                Case PropertyFilterCondition.PropertySetNameConstants.System
-                    NewUC.PropertySet = "System"
-            End Select
-
-            NewUC.PropertyName = Condition.PropertyName
-
-            Select Case Condition.Comparison
-                Case PropertyFilterCondition.ComparisonConstants.Contains
-                    NewUC.Comparison = "contains"
-                Case PropertyFilterCondition.ComparisonConstants.IsExactly
-                    NewUC.Comparison = "is_exactly"
-                Case PropertyFilterCondition.ComparisonConstants.WildcardMatch
-                    NewUC.Comparison = "wildcard_match"
-                Case PropertyFilterCondition.ComparisonConstants.RegexMatch
-                    NewUC.Comparison = "regex_match"
-                Case PropertyFilterCondition.ComparisonConstants.GreaterThan
-                    NewUC.Comparison = ">"
-                Case PropertyFilterCondition.ComparisonConstants.LessThan
-                    NewUC.Comparison = "<"
-            End Select
-
-            NewUC.Value = Condition.Value
-            NewUC.Formula = tmpPropertyFilter.Formula
-
-            NewUC.Dock = DockStyle.Fill
-
-            UCList.Add(NewUC)
-            NewUC.NotifyPropertyFilter = True
-        Next
-
-    End Sub
-
-    Public Sub PopulateForm()
-
-        If Me.PropertyFilter IsNot Nothing Then
-            PopulateUCList(Me.PropertyFilter)
-        End If
-
-        UpdateForm(UpdateFormula:=False)
-
-    End Sub
-
-    Private Sub FormatFormula(tmpFormula As String)
-        ' Formats tmpFormula to be compatible with the boolean parsing function.
-        ' Sets Me.Formula and TextBoxFormula.Text afterwards.
-
-        Dim s = tmpFormula.ToUpper
-
-        s = s.Replace("(", " ( ")
-        s = s.Replace(")", " ) ")
-
-        Dim PreviousCharCount As Integer = s.Count
-        Dim CharCount As Integer = 0
-        While PreviousCharCount > CharCount
-            PreviousCharCount = s.Count
-            s = s.Replace("  ", " ")
-            CharCount = s.Count
-        End While
-
-        s = s.Trim()
-        s = $" {s} "
-
-        Me.Formula = s
-        TextBoxFormula.Text = Me.Formula
-
-        For Each UC As UCPropertyFilter In UCList
-            If Not UC.PropertyName = "" Then
-                UC.Formula = Me.Formula
-            End If
-        Next
-
-        CheckFormula(Me.Formula)
-
-    End Sub
-
-    Private Sub CheckFormula(tmpFormula As String)
-
-        ' ###### REMOVE REPEATED SPACE CHARACTERS ######
-
-        Dim PreviousCharCount As Integer = tmpFormula.Count
-        Dim CharCount As Integer = 0
-        While PreviousCharCount > CharCount
-            PreviousCharCount = tmpFormula.Count
-            tmpFormula = tmpFormula.Replace("  ", " ")
-            CharCount = tmpFormula.Count
-        End While
-
-        tmpFormula = tmpFormula.Trim()
-
-        ' ###### MAKE CHECKS ######
-
-        If tmpFormula = "" Then Exit Sub
+        If tmpFormula = "" Then Return True
 
         Dim tmpList As List(Of String) = tmpFormula.Split(CChar(" ")).ToList
 
         Dim AllowedStrings As New List(Of String)
-        AllowedStrings.AddRange({"[A-Z]", "AND", "OR", "NOT", "(", ")", "[A-Z][A-Z]", "XOR"})  ' In order of expected probability of occurrence
+        AllowedStrings.AddRange({"[A-Z]", "AND", "OR", "NOT", "(", ")", "[A-Z][A-Z]", "XOR"})
         Dim DisallowedStrings As New List(Of String)
         Dim OpenParenCount As Integer = 0
         Dim CloseParenCount As Integer = 0
@@ -337,64 +331,62 @@ Public Class FormPropertyFilter
         If Not ErrorMessage = "" Then
             ErrorMessage = $"Error in formula{vbCrLf}{ErrorMessage}"
             MsgBox(ErrorMessage, vbOKOnly)
+            Return False
         End If
 
-    End Sub
+        Return True
+    End Function
+
+    Private Function FormulaIsCustomized(tmpFormula As String) As Boolean
+
+        If tmpFormula Is Nothing Then Return False
+
+        tmpFormula = FormatFormula(tmpFormula).Trim
+
+        Dim IsCustom As Boolean = False
+        Dim LogicalOperators As New List(Of String)
+        LogicalOperators.AddRange({"OR", "XOR", "NOT", "(", ")"})
+        For Each LogicalOperator As String In LogicalOperators
+            If tmpFormula.Contains(LogicalOperator) Then
+                IsCustom = True
+                Exit For
+            End If
+        Next
+
+        Return IsCustom
+
+    End Function
+
 
     Private Sub UpdateVariablesAndFormula()
-
-        Dim PreviousFormula As String = Me.Formula.ToUpper.Trim
-
 
         ' ###### REPLACE EXISTING VARIABLE NAMES AND RECREATE DEFAULT FORMULA ######
 
         Dim tmpFormula As String = ""
         Dim Idx As Integer = 1
 
-        For Each UC As UCPropertyFilter In UCList
-            UC.Variable = NumberToAlpha(Idx)
-            If Not UC.PropertyName = "" Then
-                If tmpFormula = "" Then
-                    tmpFormula = UC.Variable  '                         '' -> 'A'
-                Else
-                    tmpFormula = $"{tmpFormula} AND {UC.Variable}"  '   'A' -> 'A AND B'
-                End If
+        For Each Row As DataGridViewRow In DGVOperations.Rows
+            If Row.IsNewRow Then Continue For
+
+            Dim AlphaVariable = NumberToAlpha(Idx)
+            Row.Cells("VariableName").Value = AlphaVariable
+
+            If tmpFormula = "" Then
+                tmpFormula = AlphaVariable  '                         '' -> 'A'
+            Else
+                tmpFormula = $"{tmpFormula} AND {AlphaVariable}"  '   'A' -> 'A AND B'
             End If
+
             Idx += 1
         Next
 
-        FormatFormula(tmpFormula)  ' Formats for parsing function, updates Me.Formula and TextBoxFormula.Text
-
-
-        ' ###### APPLY THE FORMULA TO ALL INDIVIDUAL FILTER CONDITIONS ######
-
-        For Each UC As UCPropertyFilter In UCList
-            If Not UC.PropertyName = "" Then
-                UC.Formula = Me.Formula
-            End If
-        Next
-
+        Dim PreviousFormula As String = Me.Formula
+        Me.Formula = FormatFormula(tmpFormula)  ' Formats for parsing function
 
         ' ###### ALERT USER IF A CUSTOMIZED FORMULA WAS REPLACED ######
 
-        If Not Me.Formula.Trim.Count > 1 Then  ' '' or 'A'
-            TextBoxFormula.BackColor = Color.White
-
-        ElseIf PreviousFormula.Count > 1 Then  ' Skips '' or 'A'
-            Dim WasCustomFormula As Boolean = False
-            Dim LogicalOperators As New List(Of String)
-            LogicalOperators.AddRange({"OR", "XOR", "NOT", "(", ")"})
-            For Each LogicalOperator As String In LogicalOperators
-                If PreviousFormula.Contains(LogicalOperator) Then
-                    WasCustomFormula = True
-                    Exit For
-                End If
-            Next
-            If WasCustomFormula Then
-                TextBoxFormula.BackColor = Color.Orange
-            Else
-                TextBoxFormula.BackColor = Color.White
-            End If
+        If FormulaIsCustomized(PreviousFormula) Then
+            TextBoxFormula.BackColor = Color.Orange
         End If
 
     End Sub
@@ -417,290 +409,62 @@ Public Class FormPropertyFilter
         Return result
     End Function
 
-    Private Sub UpdateForm(UpdateFormula As Boolean)
-
-        If UpdateFormula Then
-            UpdateVariablesAndFormula()
-        Else
-            If UCList.Count > 0 Then
-                Me.Formula = UCList(0).Formula
-            Else
-                Me.Formula = ""
-            End If
-            TextBoxFormula.Text = Me.Formula
-        End If
-
-        ExTableLayoutPanelFilters.Controls.Clear()
-        ExTableLayoutPanelFilters.RowStyles.Clear()
-
-        ' Shouldn't need this, but it doesn't work without it.
-        ExTableLayoutPanelFilters.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-
-        ' Not true, but it doesn't work without it.
-        ExTableLayoutPanelFilters.RowCount = 1
-
-        Dim NeedANewRow As Boolean = True
-
-        For Each UC As UCPropertyFilter In UCList
-            ExTableLayoutPanelFilters.RowCount += 1
-            ExTableLayoutPanelFilters.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-            ExTableLayoutPanelFilters.Controls.Add(UC)
-            If UC.PropertyName = "" Then
-                NeedANewRow = False
-            End If
-        Next
-
-        If NeedANewRow Then
-            AddRow(UpdateFormula:=UpdateFormula)
-        End If
-
-    End Sub
-
-    Public Sub AddRow(UpdateFormula As Boolean)
-        Dim NewUC As New UCPropertyFilter(Me)
-        NewUC.Dock = DockStyle.Fill
-        Me.UCList.Add(NewUC)
-
-        If UpdateFormula Then
-            UpdateVariablesAndFormula()
-        End If
-
-        ExTableLayoutPanelFilters.RowCount += 1
-        ExTableLayoutPanelFilters.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-        ExTableLayoutPanelFilters.Controls.Add(NewUC)
-
-    End Sub
-
-    Private Sub MoveRow(Direction As String)
-
-        If Not (Direction.ToLower = "up" Or Direction.ToLower = "down") Then
-            MsgBox($"Unrecognized direction '{Direction}'", vbOKOnly)
-            Exit Sub
-        End If
-
-        Dim SelectedRows As List(Of Integer) = GetSelectedRows()
-
-        If SelectedRows.Count = 0 Then
-            MsgBox("No row is selected.  Select one by enabling its checkbox.")
-            Exit Sub
-        End If
-
-        If Direction.ToLower = "up" And SelectedRows.Contains(0) Then Exit Sub
-        If Direction.ToLower = "down" Then
-            ' Deal with NewRow
-            Dim tmpUC As UCPropertyFilter = UCList(UCList.Count - 1)
-            If tmpUC.PropertyName = "" Then
-                If SelectedRows.Contains(UCList.Count - 2) Then Exit Sub
-            Else
-                If SelectedRows.Contains(UCList.Count - 1) Then Exit Sub
-            End If
-        End If
-
-        Dim tmpUCList As New List(Of UCPropertyFilter)
-        For Each UC As UCPropertyFilter In UCList
-            tmpUCList.Add(UC)
-        Next
-
-        If Direction.ToLower = "up" Then
-
-            If Not MultiselectAnchorIdx = -1 Then MultiselectAnchorIdx -= 1
-
-            For i As Integer = 0 To tmpUCList.Count - 2  ' From top to second-from-bottom
-                Dim NextUC As UCPropertyFilter = tmpUCList(i + 1)
-                If NextUC.Selected Then
-                    Dim tmpUC As UCPropertyFilter = tmpUCList(i)
-                    tmpUCList(i) = NextUC
-                    tmpUCList(i + 1) = tmpUC
-                End If
-            Next
-        Else
-
-            If Not MultiselectAnchorIdx = -1 Then MultiselectAnchorIdx += 1
-
-            For i As Integer = tmpUCList.Count - 1 To 1 Step -1 ' From bottom to second-from-top
-                Dim PreviousUC As UCPropertyFilter = tmpUCList(i - 1)
-                Dim PProp = PreviousUC.PropertyName
-                If PreviousUC.Selected Then
-                    Dim tmpUC As UCPropertyFilter = tmpUCList(i)
-                    Dim tmpProp = tmpUC.PropertyName
-                    tmpUCList(i) = PreviousUC
-                    tmpUCList(i - 1) = tmpUC
-                End If
-            Next
-        End If
-
-        Me.UCList = tmpUCList
-
-        UpdateForm(UpdateFormula:=True)
-    End Sub
-
-    'Private Function GetSelectedRow() As Integer
-    '    Dim SelectedRow As Integer = -1
-
-    '    Dim i = 0
-    '    For Each UC As UCPropertyFilter In UCList
-    '        If UC.Selected Then
-    '            If UC.Selected Then SelectedRow = i
-    '            Exit For
-    '        End If
-    '        i += 1
-    '    Next
-
-    '    Return SelectedRow
-    'End Function
-
-    Private Function GetSelectedRows() As List(Of Integer)
-        Dim SelectedRows As New List(Of Integer)
-
-        Dim i = 0
-        For Each UC As UCPropertyFilter In UCList
-            If UC.Selected Then
-                If UC.Selected Then SelectedRows.Add(i)
-            End If
-            i += 1
-        Next
-
-        Return SelectedRows
-    End Function
-
-    Private Function GetUCIdx(UC As UCPropertyFilter) As Integer
-        Dim Idx As Integer
-        For i As Integer = 0 To UCList.Count - 1
-            Dim tmpUC As UCPropertyFilter = UCList(i)
-            If tmpUC Is UC Then
-                Idx = i
-                Exit For
-            End If
-        Next
-        Return Idx
-    End Function
-
-
-
-    Public Sub UCChanged(ChangedUC As UCPropertyFilter)
-
-        Dim NeedANewRow As Boolean = True
-
-        For Each UC As UCPropertyFilter In UCList
-            If UC.PropertyName = "" Then
-                NeedANewRow = False
-            End If
-        Next
-
-        If NeedANewRow Then
-            AddRow(UpdateFormula:=True)
-        End If
-
-    End Sub
-
-    Public Sub UCSelectionChanged(ChangedUC As UCPropertyFilter, ModifierKeys As Windows.Forms.Keys)
-        Select Case ModifierKeys
-            Case Keys.None
-                MultiselectAnchorIdx = -1
-                Dim ChangedUCIdx As Integer = GetUCIdx(ChangedUC)
-
-                For i As Integer = 0 To UCList.Count - 1
-                    Dim tmpUC As UCPropertyFilter = UCList(i)
-                    tmpUC.NotifyPropertyFilter = False
-                    If i = ChangedUCIdx Then
-                        If ChangedUC.Selected Then
-                            MultiselectAnchorIdx = ChangedUCIdx
-                        End If
-                    Else
-                        tmpUC.Selected = False
-                    End If
-                    tmpUC.NotifyPropertyFilter = True
-                Next
-
-            Case Keys.Control
-                MultiselectAnchorIdx = -1
-                ' Nothing to do here
-
-            Case Keys.Shift
-                If Not MultiselectAnchorIdx = -1 Then
-                    Dim ChangedUCIDx As Integer = GetUCIdx(ChangedUC)
-                    If Not MultiselectAnchorIdx = ChangedUCIDx Then
-                        Dim IdxStart As Integer
-                        Dim IdxEnd As Integer
-                        If ChangedUCIDx > MultiselectAnchorIdx Then
-                            IdxStart = MultiselectAnchorIdx
-                            IdxEnd = ChangedUCIDx
-                        Else
-                            IdxStart = ChangedUCIDx
-                            IdxEnd = MultiselectAnchorIdx
-                        End If
-
-                        For i As Integer = 0 To UCList.Count - 1
-                            Dim tmpUC As UCPropertyFilter = UCList(i)
-                            tmpUC.NotifyPropertyFilter = False
-                            If i >= IdxStart And i <= IdxEnd Then
-                                tmpUC.Selected = True
-                            Else
-                                tmpUC.Selected = False
-                            End If
-                            tmpUC.NotifyPropertyFilter = True
-                        Next
-                    End If
-                End If
-
-        End Select
-
-        UCChanged(ChangedUC)
-
-    End Sub
-
-
 
     Private Sub FormPropertyFilter_Load(sender As Object, e As EventArgs) Handles MyBase.Load
 
-        If Me.PropertyFilters Is Nothing Then
-            Me.PropertyFilters = New PropertyFilters
+        If Me.SavedSettings Is Nothing Then
+            Me.SavedSettings = New PropertyFilters
         End If
 
-        PopulateForm()
+        Dim ActiveFilterName As String = ""
 
-        Dim ActiveFilterName As String = Nothing
-
-        For Each Item As HCPropertyFilter In Me.PropertyFilters.Items
+        ComboBoxSavedSettings.Items.Add("")
+        For Each Item As HCPropertyFilter In Me.SavedSettings.Items
             ComboBoxSavedSettings.Items.Add(Item.Name)
             If Item.IsActiveFilter Then
                 ActiveFilterName = Item.Name
+                Dim tmpPropertyFilter = Item
+                tmpPropertyFilter.Formula = FormatFormula(tmpPropertyFilter.Formula)
+                Me.PropertyFilter = tmpPropertyFilter
             End If
         Next
 
-        If ActiveFilterName IsNot Nothing Then
+        If Not ActiveFilterName = "" Then
             ComboBoxSavedSettings.Text = ActiveFilterName
         Else
             ComboBoxSavedSettings.Text = ""
-        End If
-
-        If Not PropertyFilters.Items.Count = 0 Then
-            If PropertyFilter IsNot Nothing Then
-                FormatFormula(PropertyFilter.Formula)
-            End If
+            Me.PropertyFilter = New HCPropertyFilter
         End If
 
     End Sub
+
 
     Private Sub ButtonOK_Click(sender As Object, e As EventArgs) Handles ButtonOK.Click
 
         If CheckInputs() Then
-            Me.PropertyFilter = UpdatePropertyFilterFromForm()
-
-            For Each PF As HCPropertyFilter In Me.PropertyFilters.Items
+            For Each PF As HCPropertyFilter In Me.SavedSettings.Items
                 PF.IsActiveFilter = False
             Next
 
-            Me.PropertyFilter.IsActiveFilter = True
+            Dim tmpPropertyFilter = Me.PropertyFilter
 
-            Dim tmpPropertyFilter As HCPropertyFilter = Me.PropertyFilters.GetPropertyFilter(Me.PropertyFilter.Name)
-
-            If tmpPropertyFilter Is Nothing Then
-                Me.PropertyFilter.Name = ComboBoxSavedSettings.Text
-                PropertyFilters.Items.Add(Me.PropertyFilter)
-            Else
-                tmpPropertyFilter = Me.PropertyFilter
+            tmpPropertyFilter.IsActiveFilter = True
+            If tmpPropertyFilter.Name = "" Then
+                If Not ComboBoxSavedSettings.Text = "" Then
+                    Dim s = ComboBoxSavedSettings.Text
+                    tmpPropertyFilter.Name = ComboBoxSavedSettings.Text
+                Else
+                    tmpPropertyFilter.Name = "Last used"
+                End If
             End If
+
+            Dim ExistingPropertyFilter As HCPropertyFilter = Me.SavedSettings.GetPropertyFilter(tmpPropertyFilter.Name)
+
+            If ExistingPropertyFilter IsNot Nothing Then
+                Me.SavedSettings.RemoveItem(ExistingPropertyFilter.Name)
+            End If
+
+            SavedSettings.Items.Add(tmpPropertyFilter)
 
             Me.DialogResult = DialogResult.OK
         End If
@@ -715,38 +479,30 @@ Public Class FormPropertyFilter
         System.Diagnostics.Process.Start(Me.HelpURL)
     End Sub
 
-    Private Sub ButtonRowDelete_Click(sender As Object, e As EventArgs) Handles ButtonRowDelete.Click
-        Dim SelectedRows = GetSelectedRows()
-        Dim tmpUCList As New List(Of UCPropertyFilter)
 
-        If SelectedRows.Count = 0 Then
-            MsgBox("No row is selected.  Select one by enabling its checkbox.")
-        Else
+    Private Sub ComboBoxSavedSettings_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBoxSavedSettings.SelectedIndexChanged
+        Dim Name As String = ComboBoxSavedSettings.Text
 
-            MultiselectAnchorIdx = -1
+        Dim tmpPropertyFilter = Me.SavedSettings.GetPropertyFilter(Name)
+        If tmpPropertyFilter IsNot Nothing Then
 
-            For i = 0 To UCList.Count - 1
-                If Not SelectedRows.Contains(i) Then
-                    tmpUCList.Add(UCList(i))
-                End If
+            For Each PF As HCPropertyFilter In Me.SavedSettings.Items
+                PF.IsActiveFilter = False
             Next
 
-            UCList = tmpUCList
+            tmpPropertyFilter.IsActiveFilter = True
 
-            UpdateForm(UpdateFormula:=True)
+            Me.PropertyFilter = tmpPropertyFilter
+
+            TextBoxFormula.BackColor = Color.White
         End If
 
     End Sub
 
-    Private Sub ButtonRowUp_Click(sender As Object, e As EventArgs) Handles ButtonRowUp.Click
-        MoveRow("up")
-    End Sub
-
-    Private Sub ButtonRowDown_Click(sender As Object, e As EventArgs) Handles ButtonRowDown.Click
-        MoveRow("down")
-    End Sub
-
     Private Sub ButtonSaveSettings_Click(sender As Object, e As EventArgs) Handles ButtonSaveSettings.Click
+
+        If Not CheckInputs() Then Exit Sub
+
         Dim Name As String = ComboBoxSavedSettings.Text
         Dim Proceed As Boolean = True
 
@@ -763,23 +519,20 @@ Public Class FormPropertyFilter
         End If
 
         If Proceed Then
-            For Each PF As HCPropertyFilter In Me.PropertyFilters.Items
+            For Each PF As HCPropertyFilter In Me.SavedSettings.Items
                 PF.IsActiveFilter = False
             Next
 
-            Dim tmpPropertyFilter As HCPropertyFilter = PropertyFilters.GetPropertyFilter(Name)
+            Dim tmpPropertyFilter = Me.PropertyFilter
+            tmpPropertyFilter.Name = Name
+            tmpPropertyFilter.IsActiveFilter = True
+            tmpPropertyFilter.Formula = Me.Formula
 
-            If tmpPropertyFilter Is Nothing Then
-                tmpPropertyFilter = UpdatePropertyFilterFromForm()
-
-                tmpPropertyFilter.Name = Name
-                tmpPropertyFilter.IsActiveFilter = True
-
-                Me.PropertyFilters.Items.Add(tmpPropertyFilter)
-            Else
-                tmpPropertyFilter = UpdatePropertyFilterFromForm()
-                tmpPropertyFilter.IsActiveFilter = True
+            Dim ExistingPropertyFilter As HCPropertyFilter = SavedSettings.GetPropertyFilter(Name)
+            If ExistingPropertyFilter IsNot Nothing Then
+                Me.SavedSettings.Items.Remove(ExistingPropertyFilter)
             End If
+            Me.SavedSettings.Items.Add(tmpPropertyFilter)
 
             If Not ComboBoxSavedSettings.Items.Contains(Name) Then
                 ComboBoxSavedSettings.Items.Add(Name)
@@ -788,35 +541,131 @@ Public Class FormPropertyFilter
         End If
     End Sub
 
-    Private Sub ComboBoxSavedSettings_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBoxSavedSettings.SelectedIndexChanged
-        Dim Name As String = ComboBoxSavedSettings.Text
-
-        Dim tmpPropertyFilter = Me.PropertyFilters.GetPropertyFilter(Name)
-        If tmpPropertyFilter IsNot Nothing Then
-
-            For Each PF As HCPropertyFilter In Me.PropertyFilters.Items
-                PF.IsActiveFilter = False
-            Next
-
-            tmpPropertyFilter.IsActiveFilter = True
-
-            PopulateUCList(tmpPropertyFilter)
-            UpdateForm(UpdateFormula:=False)
-        End If
-
-    End Sub
-
     Private Sub ButtonRemoveSetting_Click(sender As Object, e As EventArgs) Handles ButtonRemoveSetting.Click
         Dim Name As String = ComboBoxSavedSettings.Text
 
-        Me.PropertyFilters.RemoveItem(Name)
+        Me.SavedSettings.RemoveItem(Name)
 
         ComboBoxSavedSettings.Items.Remove(Name)
         ComboBoxSavedSettings.Text = ""
 
     End Sub
 
-    Private Sub ToolStripLabel3_Click(sender As Object, e As EventArgs) Handles ToolStripLabel3.Click
+
+    Private Sub ButtonRowDelete_Click(sender As Object, e As EventArgs) Handles ButtonRowDelete.Click
+        Dim Count = Me.DGVOperations.SelectedRows.Count
+
+        If Count = 0 Then
+            MsgBox("No row is selected.  Click one or more row headers (first cell of the row) to select.", vbOKOnly)
+        Else
+            For i = Count - 1 To 0 Step -1
+                Dim Row As DataGridViewRow = DGVOperations.SelectedRows(i)
+                If Not Row.IsNewRow Then
+                    DGVOperations.Rows.Remove(Row)
+                End If
+            Next
+
+        End If
+
+    End Sub
+
+    Private Sub MoveRow(Direction As String)
+
+        If Not (Direction.ToLower = "up" Or Direction.ToLower = "down") Then
+            MsgBox($"Unrecognized direction '{Direction}'", vbOKOnly)
+            Exit Sub
+        End If
+
+        Dim SelectedRows As List(Of Integer) = GetSelectedRows()
+
+        If SelectedRows.Count = 0 Then
+            MsgBox("No row is selected.  Click one or more row headers (first cell of the row) to select.", vbOKOnly)
+            Exit Sub
+        End If
+        If Direction.ToLower = "up" And SelectedRows.Contains(0) Then Exit Sub
+        If Direction.ToLower = "down" Then
+            If SelectedRows.Contains(Me.DGVOperations.Rows.Count - 2) Then Exit Sub
+        End If
+
+        Dim tmpRowList As New List(Of DataGridViewRow)
+        For Each Row As DataGridViewRow In Me.DGVOperations.Rows
+            If Not Row.IsNewRow Then tmpRowList.Add(Row)
+        Next
+
+        If Direction.ToLower = "up" Then
+            For i As Integer = 0 To tmpRowList.Count - 2  ' From top to second-from-bottom
+                Dim NextRow As DataGridViewRow = tmpRowList(i + 1)
+                If NextRow.Selected Then
+                    Dim tmpRow As DataGridViewRow = tmpRowList(i)
+                    tmpRowList(i) = NextRow
+                    tmpRowList(i + 1) = tmpRow
+                End If
+            Next
+        Else
+            For i As Integer = tmpRowList.Count - 1 To 1 Step -1 ' From bottom to second-from-top
+                Dim PreviousRow As DataGridViewRow = tmpRowList(i - 1)
+                'Dim PProp = PreviousUC.PropertyName
+                If PreviousRow.Selected Then
+                    Dim tmpRow As DataGridViewRow = tmpRowList(i)
+                    'Dim tmpProp = tmpUC.PropertyName
+                    tmpRowList(i) = PreviousRow
+                    tmpRowList(i - 1) = tmpRow
+                End If
+            Next
+        End If
+
+        Dim WasSelected As New List(Of Boolean)
+        For Each Row As DataGridViewRow In tmpRowList
+            WasSelected.Add(Row.Selected)
+        Next
+
+        UpdatingDGVOperations = True
+
+        Me.DGVOperations.Rows.Clear()
+        For i = 0 To tmpRowList.Count - 1
+            Dim Row As DataGridViewRow = tmpRowList(i)
+            DGVOperations.Rows.Add(Row)
+        Next
+
+        UpdatingDGVOperations = False
+
+        UpdateVariablesAndFormula()
+
+        For i = 0 To Me.DGVOperations.Rows.Count - 1
+            Dim Row As DataGridViewRow = Me.DGVOperations.Rows(i)
+            If Not Row.IsNewRow Then
+                Row.Selected = WasSelected(i)
+            End If
+        Next
+
+    End Sub
+
+    Private Sub ButtonRowUp_Click(sender As Object, e As EventArgs) Handles ButtonRowUp.Click
+        MoveRow("up")
+    End Sub
+
+    Private Sub ButtonRowDown_Click(sender As Object, e As EventArgs) Handles ButtonRowDown.Click
+        MoveRow("down")
+    End Sub
+
+    Private Function GetSelectedRows() As List(Of Integer)
+        Dim SelectedRows As New List(Of Integer)
+
+        Dim i = 0
+        For Each Row As DataGridViewRow In Me.DGVOperations.Rows
+            If Not Row.IsNewRow Then
+                If Row.Selected Then
+                    If Row.Selected Then SelectedRows.Add(i)
+                End If
+                i += 1
+            End If
+        Next
+
+        Return SelectedRows
+    End Function
+
+
+    Private Sub LabelEditFormula_Click(sender As Object, e As EventArgs) Handles LabelEditFormula.Click
         ButtonEditFormula.PerformClick()
     End Sub
 
@@ -831,49 +680,15 @@ Public Class FormPropertyFilter
         Dim Result = FTP.ShowDialog()
 
         If Result = DialogResult.OK Then
-            FormatFormula(FTP.TextBoxInput.Text)
+            Dim tmpFormula = FTP.TextBoxInput.Text
+            If FormulaCheckSyntax(tmpFormula) Then Me.Formula = tmpFormula
         End If
 
     End Sub
 
-    Private Sub ButtonShowAll_Click(sender As Object, e As EventArgs) Handles ButtonShowAllProps.Click
 
+    Private Sub ButtonShowAllProps_Click(sender As Object, e As EventArgs) Handles ButtonShowAllProps.Click
         Me.ShowAllProps = ButtonShowAllProps.Checked
-
-        Dim PreviousPropertyName As String
-
-        If ButtonShowAllProps.Checked Then
-            ButtonShowAllProps.Image = My.Resources.Checked
-
-            For i As Integer = 0 To UCList.Count - 1
-                UCList(i).NotifyPropertyFilter = False
-                PreviousPropertyName = UCList(i).ComboBoxPropertyName.Text
-                UCList(i).ComboBoxPropertyName.Items.Clear()
-                UCList(i).ComboBoxPropertyName.Items.Add("")
-
-                For Each Key As String In Form_Main.PropertiesData.GetAvailableList
-                    UCList(i).ComboBoxPropertyName.Items.Add(Key)
-                Next
-                UCList(i).ComboBoxPropertyName.Text = PreviousPropertyName
-                UCList(i).NotifyPropertyFilter = True
-            Next
-        Else
-            ButtonShowAllProps.Image = My.Resources.Unchecked
-
-            For i As Integer = 0 To UCList.Count - 1
-                UCList(i).NotifyPropertyFilter = False
-                PreviousPropertyName = UCList(i).ComboBoxPropertyName.Text
-                UCList(i).ComboBoxPropertyName.Items.Clear()
-                UCList(i).ComboBoxPropertyName.Items.Add("")
-
-                For Each Key As String In Me.FavoritesList
-                    UCList(i).ComboBoxPropertyName.Items.Add(Key)
-                Next
-                UCList(i).ComboBoxPropertyName.Text = PreviousPropertyName
-                UCList(i).NotifyPropertyFilter = True
-            Next
-        End If
-
     End Sub
 
     Private Sub ButtonOptions_Click(sender As Object, e As EventArgs) Handles ButtonOptions.Click
@@ -889,4 +704,215 @@ Public Class FormPropertyFilter
             Me.PropertyFilterIncludeDraftItself = FPFO.PropertyFilterIncludeDraftItself
         End If
     End Sub
+
+
+    Private Function DGVCellToString(DGVCellValue As Object) As String
+        Dim OutString As String = ""
+
+        OutString = CStr(DGVCellValue)
+        If OutString Is Nothing Then OutString = ""
+
+        Return OutString
+    End Function
+
+    Private Function PropertySetNameStringToEnum(Name As String) As PropertyFilterCondition.PropertySetNameConstants
+        Dim C As PropertyFilterCondition.PropertySetNameConstants
+
+        Select Case Name
+            Case "Custom"
+                C = PropertyFilterCondition.PropertySetNameConstants.Custom
+            Case "System"
+                C = PropertyFilterCondition.PropertySetNameConstants.System
+            Case "Duplicate"
+                C = PropertyFilterCondition.PropertySetNameConstants.Duplicate
+            Case "Server"
+                C = PropertyFilterCondition.PropertySetNameConstants.Server
+            Case "Variable"
+                C = PropertyFilterCondition.PropertySetNameConstants.Variable
+        End Select
+
+        Return C
+    End Function
+
+    Private Function ComparisonNameToEnum(Name As String) As PropertyFilterCondition.ComparisonConstants
+        Dim C As PropertyFilterCondition.ComparisonConstants
+
+        Select Case Name
+            Case "contains"
+                C = PropertyFilterCondition.ComparisonConstants.Contains
+            Case "is_exactly"
+                C = PropertyFilterCondition.ComparisonConstants.IsExactly
+            Case "wildcard_match"
+                C = PropertyFilterCondition.ComparisonConstants.WildcardMatch
+            Case "regex_match"
+                C = PropertyFilterCondition.ComparisonConstants.RegexMatch
+            Case ">"
+                C = PropertyFilterCondition.ComparisonConstants.GreaterThan
+            Case "<"
+                C = PropertyFilterCondition.ComparisonConstants.LessThan
+            Case ""
+                C = PropertyFilterCondition.ComparisonConstants.Unknown
+        End Select
+
+        Return C
+    End Function
+
+    Private Function ComparisonEnumToName(ComparisonEnum As PropertyFilterCondition.ComparisonConstants) As String
+        Dim OutText As String = ""
+
+        Select Case ComparisonEnum
+            Case PropertyFilterCondition.ComparisonConstants.Contains
+                OutText = "contains"
+            Case PropertyFilterCondition.ComparisonConstants.IsExactly
+                OutText = "is_exactly"
+            Case PropertyFilterCondition.ComparisonConstants.WildcardMatch
+                OutText = "wildcard_match"
+            Case PropertyFilterCondition.ComparisonConstants.RegexMatch
+                OutText = "regex_match"
+            Case PropertyFilterCondition.ComparisonConstants.GreaterThan
+                OutText = ">"
+            Case PropertyFilterCondition.ComparisonConstants.LessThan
+                OutText = "<"
+            Case PropertyFilterCondition.ComparisonConstants.Unknown
+                OutText = ""
+        End Select
+
+        Return OutText
+    End Function
+
+
+    Private Sub DGVOperations_RowsAdded(sender As Object, e As DataGridViewRowsAddedEventArgs) Handles DGVOperations.RowsAdded
+        If Not UpdatingDGVOperations Then
+            UpdateVariablesAndFormula()
+        End If
+    End Sub
+
+    Private Sub DGVOperations_RowsRemoved(sender As Object, e As DataGridViewRowsRemovedEventArgs) Handles DGVOperations.RowsRemoved
+        If Not UpdatingDGVOperations Then
+            UpdateVariablesAndFormula()
+        End If
+    End Sub
+
+
+    Private Sub DGVOperations_CellMouseUp(sender As Object, e As DataGridViewCellMouseEventArgs) Handles DGVOperations.CellMouseUp
+        If e.Button = MouseButtons.Right AndAlso e.RowIndex >= 0 AndAlso e.ColumnIndex = 3 Then
+
+            DGVOperations.ClearSelection()
+            DGVOperations.EndEdit()
+            DGVOperations.CurrentCell = DGVOperations.Rows(e.RowIndex).Cells(e.ColumnIndex)
+
+            ContextMenuStrip1.Show(Cursor.Position)
+        End If
+    End Sub
+
+    Private Sub DGVOperations_EditingControlShowing(sender As Object, e As DataGridViewEditingControlShowingEventArgs) Handles DGVOperations.EditingControlShowing
+        If TypeOf e.Control Is TextBox Then e.Control.ContextMenuStrip = ContextMenuStrip1
+    End Sub
+
+    Private Sub InsertPropertyToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles InsertPropertyToolStripMenuItem.Click
+
+        Dim CurrentContents = GetCurrentCellText()
+
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Me.PropertiesData
+
+        FPP.ShowDialog()
+
+        If FPP.DialogResult = DialogResult.OK Then
+            Me.PropertiesData = FPP.PropertiesData
+            Form_Main.PropertiesData = FPP.PropertiesData
+
+            SetCurrentCellText($"{CurrentContents}{FPP.PropertyString}")
+
+        End If
+
+    End Sub
+
+    Private Sub InsertExpressionToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles InsertExpressionToolStripMenuItem.Click
+
+        Dim FES As New FormExpressionSelector
+
+        Dim Result As DialogResult = FES.ShowDialog
+
+        If Result = DialogResult.OK Then
+            Form_Main.ExpressionEditorLanguage = FES.SavedExpresssionLanguage
+
+            SetCurrentCellText(FES.OutputText)
+        End If
+
+    End Sub
+
+    Private Sub EditExpressionToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles EditExpressionToolStripMenuItem.Click
+
+        Dim FEE As New FormExpressionEditor
+
+        Select Case Form_Main.ExpressionEditorLanguage
+            Case "VB"
+                FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.VB
+            Case "NCalc"
+                FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.SQL
+            Case Else
+                FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.VB
+        End Select
+
+        FEE.InputText = GetCurrentCellText()
+
+        Dim Result As DialogResult = FEE.ShowDialog()
+
+        Me.PropertiesData = Form_Main.PropertiesData
+
+        If Result = DialogResult.OK Then
+
+            If Not FEE.OutputText = "" Then
+                Select Case FEE.TextEditorFormula.Language
+                    Case FastColoredTextBoxNS.Language.VB
+                        Form_Main.ExpressionEditorLanguage = "VB"
+                    Case FastColoredTextBoxNS.Language.SQL
+                        Form_Main.ExpressionEditorLanguage = "NCalc"
+                End Select
+
+                SetCurrentCellText(FEE.OutputText)
+            End If
+        End If
+
+    End Sub
+
+    Private Function GetCurrentCellText() As String
+        DGVOperations.BeginEdit(False)
+        Return DGVOperations.EditingControl.Text
+    End Function
+
+    Private Sub SetCurrentCellText(NewText As String)
+        DGVOperations.BeginEdit(False)
+        DGVOperations.EditingControl.Text = NewText
+        DGVOperations.EndEdit()
+    End Sub
+
+
+    Private Sub DGVOperations_CellEnter(sender As Object, e As DataGridViewCellEventArgs) Handles DGVOperations.CellEnter
+        If Not Me.IsHandleCreated OrElse UpdatingDGVOperations Then Exit Sub
+        If e.ColumnIndex = 0 Then Me.BeginInvoke(New Action(AddressOf SkipVariableColumn))
+    End Sub
+
+    Private Sub SkipVariableColumn()
+        Dim Cell As DataGridViewCell = DGVOperations.CurrentCell
+
+        If Cell Is Nothing OrElse Cell.ColumnIndex <> 0 Then Exit Sub
+        If DGVOperations.SelectedRows.Count > 0 Then Exit Sub  ' Row header was clicked
+
+        If My.Computer.Keyboard.ShiftKeyDown AndAlso Cell.RowIndex > 0 Then
+            DGVOperations.CurrentCell = DGVOperations.Rows(Cell.RowIndex - 1).Cells("Value")
+        Else
+            DGVOperations.CurrentCell = DGVOperations.Rows(Cell.RowIndex).Cells("PropSetNamePair")
+        End If
+    End Sub
+
+
+    Private Sub DGVOperations_CellValueChanged(sender As Object, e As DataGridViewCellEventArgs) Handles DGVOperations.CellValueChanged
+        If e.RowIndex < 0 Then Exit Sub
+
+        Dim Row As DataGridViewRow = DGVOperations.Rows(e.RowIndex)
+        Row.Cells(e.ColumnIndex).Style.BackColor = Color.Empty
+    End Sub
+
 End Class

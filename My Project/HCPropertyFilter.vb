@@ -31,6 +31,13 @@ Public Class PropertyFilters
 
     End Sub
 
+    Public Sub New(JSONString As String)
+        FromJSON(JSONString)
+    End Sub
+
+    Public Function Copy() As PropertyFilters
+        Return New PropertyFilters(Me.ToJSON)
+    End Function
 
     Public Sub Save()
         Dim UP As New UtilsPreferences
@@ -114,7 +121,15 @@ Public Class PropertyFilters
 End Class
 
 Public Class HCPropertyFilter
+    Dim _Name As String
     Public Property Name As String
+        Get
+            Return _Name
+        End Get
+        Set(value As String)
+            _Name = value
+        End Set
+    End Property
     Public Property Formula As String  ' "A AND NOT ( B OR C )", etc.
     Public Property Conditions As List(Of PropertyFilterCondition)
     Public Property IsActiveFilter As Boolean
@@ -235,6 +250,7 @@ Public Class PropertyFilterCondition
         RegexMatch
         GreaterThan
         LessThan
+        Unknown
     End Enum
 
 
