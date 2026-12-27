@@ -1484,6 +1484,32 @@ Public Class UtilsCommon
 
     End Function
 
+    Public Function ContainsPropertyFormula(Instring As String) As Boolean
+        Dim HasOne As Boolean = False
+
+        Dim Matches As Text.RegularExpressions.MatchCollection
+        Dim MatchString As Text.RegularExpressions.Match
+        Dim Pattern As String
+        Dim tf As Boolean
+
+        Pattern = "%{[^}]*}"
+        Matches = Text.RegularExpressions.Regex.Matches(Instring, Pattern)
+        If Matches.Count > 0 Then
+            For Each MatchString In Matches
+                tf = MatchString.Value.Contains("%{System.")
+                tf = tf Or MatchString.Value.Contains("%{Custom.")
+                tf = tf Or MatchString.Value.Contains("%{Server.")
+                If tf Then
+                    HasOne = True
+                    Exit For
+                End If
+            Next
+        End If
+
+        Return HasOne
+
+    End Function
+
     Public Function CheckValidPropertyFormulas(Instring As String) As Boolean
 
         Dim Valid As Boolean = True
@@ -1509,43 +1535,6 @@ Public Class UtilsCommon
 
         Return Valid
     End Function
-
-    Public Sub CopyProperties(Source As Object, Destination As Object, ErrorLogger As Logger)
-
-        Dim sourceType As Type = HCComObject.GetCOMObjectType(Source)
-        Dim destType As Type = HCComObject.GetCOMObjectType(Destination)
-
-        Dim sourceProps() As Reflection.PropertyInfo = sourceType.GetProperties()
-        Dim destProps() As Reflection.PropertyInfo = destType.GetProperties()
-
-        For Each sourceProp As Reflection.PropertyInfo In sourceProps
-            For Each destProp As Reflection.PropertyInfo In destProps
-                If destProp.CanWrite Then
-                    If destProp.Name <> "Parent" Then
-                        If destProp.Name = sourceProp.Name Then
-                            If destProp.PropertyType.IsAssignableFrom(sourceProp.PropertyType) Then
-                                Try
-                                    Dim tmpValue = sourceProp.GetValue(Source, Nothing)
-                                    If tmpValue IsNot Nothing Then
-                                        Try
-                                            destProp.SetValue(Destination, tmpValue, Nothing)
-                                        Catch ex2 As Exception
-                                            'ErrorLogger.AddMessage($"Unable to set value for '{sourceProp.Name}'.  Exception was '{ex2.Message}'")
-                                        End Try
-                                    Else
-                                        'ErrorLogger.AddMessage($"Null value returned for '{sourceProp.Name}'")
-                                    End If
-                                Catch ex As Exception
-                                    'ErrorLogger.AddMessage($"Exception occurred on '{sourceProp.Name}'.  Exception was '{ex.Message}'")
-                                End Try
-                            End If
-                        End If
-                    End If
-                End If
-            Next
-        Next
-
-    End Sub
 
     Public Function PropNameFromFormula(PropFormula As String) As String
         ' '%{System.Title}'            -> 'Title'
@@ -1612,6 +1601,43 @@ Public Class UtilsCommon
 
         Return ModelIdx
     End Function
+
+    Public Sub CopyProperties(Source As Object, Destination As Object, ErrorLogger As Logger)
+
+        Dim sourceType As Type = HCComObject.GetCOMObjectType(Source)
+        Dim destType As Type = HCComObject.GetCOMObjectType(Destination)
+
+        Dim sourceProps() As Reflection.PropertyInfo = sourceType.GetProperties()
+        Dim destProps() As Reflection.PropertyInfo = destType.GetProperties()
+
+        For Each sourceProp As Reflection.PropertyInfo In sourceProps
+            For Each destProp As Reflection.PropertyInfo In destProps
+                If destProp.CanWrite Then
+                    If destProp.Name <> "Parent" Then
+                        If destProp.Name = sourceProp.Name Then
+                            If destProp.PropertyType.IsAssignableFrom(sourceProp.PropertyType) Then
+                                Try
+                                    Dim tmpValue = sourceProp.GetValue(Source, Nothing)
+                                    If tmpValue IsNot Nothing Then
+                                        Try
+                                            destProp.SetValue(Destination, tmpValue, Nothing)
+                                        Catch ex2 As Exception
+                                            'ErrorLogger.AddMessage($"Unable to set value for '{sourceProp.Name}'.  Exception was '{ex2.Message}'")
+                                        End Try
+                                    Else
+                                        'ErrorLogger.AddMessage($"Null value returned for '{sourceProp.Name}'")
+                                    End If
+                                Catch ex As Exception
+                                    'ErrorLogger.AddMessage($"Exception occurred on '{sourceProp.Name}'.  Exception was '{ex.Message}'")
+                                End Try
+                            End If
+                        End If
+                    End If
+                End If
+            Next
+        Next
+
+    End Sub
 
 
 End Class

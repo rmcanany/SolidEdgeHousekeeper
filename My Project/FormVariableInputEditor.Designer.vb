@@ -23,22 +23,11 @@ Partial Class FormVariableInputEditor
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
+        Dim DataGridViewCellStyle1 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(FormVariableInputEditor))
         Me.ButtonOK = New System.Windows.Forms.Button()
         Me.ButtonCancel = New System.Windows.Forms.Button()
         Me.ToolTip1 = New System.Windows.Forms.ToolTip(Me.components)
-        Me.PanelHeader = New System.Windows.Forms.Panel()
-        Me.ExTableLayoutPanel1 = New Housekeeper.ExTableLayoutPanel()
-        Me.Label1 = New System.Windows.Forms.Label()
-        Me.Label8 = New System.Windows.Forms.Label()
-        Me.Label9 = New System.Windows.Forms.Label()
-        Me.Label11 = New System.Windows.Forms.Label()
-        Me.Label10 = New System.Windows.Forms.Label()
-        Me.Label2 = New System.Windows.Forms.Label()
-        Me.Label3 = New System.Windows.Forms.Label()
-        Me.PanelVariables = New System.Windows.Forms.Panel()
-        Me.ExTableLayoutPanelVariables = New Housekeeper.ExTableLayoutPanel()
-        Me.UcEditVariables1 = New Housekeeper.UCEditVariables()
         Me.Panel3 = New System.Windows.Forms.Panel()
         Me.Label13 = New System.Windows.Forms.Label()
         Me.Label12 = New System.Windows.Forms.Label()
@@ -56,206 +45,57 @@ Partial Class FormVariableInputEditor
         Me.ToolStripSeparator3 = New System.Windows.Forms.ToolStripSeparator()
         Me.ButtonHelp = New System.Windows.Forms.ToolStripButton()
         Me.ButtonHelp2 = New System.Windows.Forms.Button()
-        Me.PanelHeader.SuspendLayout()
-        Me.ExTableLayoutPanel1.SuspendLayout()
-        Me.PanelVariables.SuspendLayout()
-        Me.ExTableLayoutPanelVariables.SuspendLayout()
+        Me.TableLayoutPanel1 = New System.Windows.Forms.TableLayoutPanel()
+        Me.TableLayoutPanel2 = New System.Windows.Forms.TableLayoutPanel()
+        Me.DGVOperations = New System.Windows.Forms.DataGridView()
+        Me.VariableNameCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
+        Me.FormulaCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
+        Me.UnitTypeCol = New System.Windows.Forms.DataGridViewComboBoxColumn()
+        Me.ChangeNameCol = New System.Windows.Forms.DataGridViewCheckBoxColumn()
+        Me.NewNameCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
+        Me.ExposeCol = New System.Windows.Forms.DataGridViewCheckBoxColumn()
+        Me.ExposeNameCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
+        Me.ContextMenuStrip1 = New System.Windows.Forms.ContextMenuStrip(Me.components)
+        Me.InsertPropertyToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.Panel3.SuspendLayout()
         Me.ToolStripEditVariables.SuspendLayout()
+        Me.TableLayoutPanel1.SuspendLayout()
+        Me.TableLayoutPanel2.SuspendLayout()
+        CType(Me.DGVOperations, System.ComponentModel.ISupportInitialize).BeginInit()
+        Me.ContextMenuStrip1.SuspendLayout()
         Me.SuspendLayout()
         '
         'ButtonOK
         '
         Me.ButtonOK.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.ButtonOK.Location = New System.Drawing.Point(505, 324)
+        Me.ButtonOK.Location = New System.Drawing.Point(474, 5)
         Me.ButtonOK.Margin = New System.Windows.Forms.Padding(4)
         Me.ButtonOK.Name = "ButtonOK"
         Me.ButtonOK.Size = New System.Drawing.Size(75, 25)
         Me.ButtonOK.TabIndex = 0
         Me.ButtonOK.Text = "OK"
-        Me.ToolTip1.SetToolTip(Me.ButtonOK, "OK")
         Me.ButtonOK.UseVisualStyleBackColor = True
         '
         'ButtonCancel
         '
         Me.ButtonCancel.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.ButtonCancel.Location = New System.Drawing.Point(590, 324)
+        Me.ButtonCancel.Location = New System.Drawing.Point(574, 5)
         Me.ButtonCancel.Margin = New System.Windows.Forms.Padding(4)
         Me.ButtonCancel.Name = "ButtonCancel"
         Me.ButtonCancel.Size = New System.Drawing.Size(75, 25)
         Me.ButtonCancel.TabIndex = 1
         Me.ButtonCancel.Text = "Cancel"
-        Me.ToolTip1.SetToolTip(Me.ButtonCancel, "Cancel")
         Me.ButtonCancel.UseVisualStyleBackColor = True
-        '
-        'PanelHeader
-        '
-        Me.PanelHeader.Anchor = CType(((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Left) _
-            Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.PanelHeader.Controls.Add(Me.ExTableLayoutPanel1)
-        Me.PanelHeader.Location = New System.Drawing.Point(5, 30)
-        Me.PanelHeader.Name = "PanelHeader"
-        Me.PanelHeader.Size = New System.Drawing.Size(750, 35)
-        Me.PanelHeader.TabIndex = 5
-        '
-        'ExTableLayoutPanel1
-        '
-        Me.ExTableLayoutPanel1.BackColor = System.Drawing.Color.LightSteelBlue
-        Me.ExTableLayoutPanel1.ColumnCount = 8
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 30.0!))
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 30.0!))
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 30.0!))
-        Me.ExTableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20.0!))
-        Me.ExTableLayoutPanel1.Controls.Add(Me.Label1, 1, 0)
-        Me.ExTableLayoutPanel1.Controls.Add(Me.Label8, 2, 0)
-        Me.ExTableLayoutPanel1.Controls.Add(Me.Label9, 3, 0)
-        Me.ExTableLayoutPanel1.Controls.Add(Me.Label11, 7, 0)
-        Me.ExTableLayoutPanel1.Controls.Add(Me.Label10, 6, 0)
-        Me.ExTableLayoutPanel1.Controls.Add(Me.Label2, 4, 0)
-        Me.ExTableLayoutPanel1.Controls.Add(Me.Label3, 5, 0)
-        Me.ExTableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill
-        Me.ExTableLayoutPanel1.Location = New System.Drawing.Point(0, 0)
-        Me.ExTableLayoutPanel1.Name = "ExTableLayoutPanel1"
-        Me.ExTableLayoutPanel1.RowCount = 1
-        Me.ExTableLayoutPanel1.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 35.0!))
-        Me.ExTableLayoutPanel1.Size = New System.Drawing.Size(750, 35)
-        Me.ExTableLayoutPanel1.TabIndex = 0
-        Me.ExTableLayoutPanel1.Task = Nothing
-        '
-        'Label1
-        '
-        Me.Label1.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.Label1.AutoSize = True
-        Me.Label1.Location = New System.Drawing.Point(33, 10)
-        Me.Label1.Name = "Label1"
-        Me.Label1.Size = New System.Drawing.Size(83, 15)
-        Me.Label1.TabIndex = 0
-        Me.Label1.Text = "Variable Name"
-        '
-        'Label8
-        '
-        Me.Label8.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.Label8.AutoSize = True
-        Me.Label8.Location = New System.Drawing.Point(165, 10)
-        Me.Label8.Name = "Label8"
-        Me.Label8.Size = New System.Drawing.Size(106, 15)
-        Me.Label8.TabIndex = 1
-        Me.Label8.Text = "Number / Formula"
-        '
-        'Label9
-        '
-        Me.Label9.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.Label9.AutoSize = True
-        Me.Label9.Location = New System.Drawing.Point(297, 10)
-        Me.Label9.Name = "Label9"
-        Me.Label9.Size = New System.Drawing.Size(57, 15)
-        Me.Label9.TabIndex = 2
-        Me.Label9.Text = "Unit Type"
-        '
-        'Label11
-        '
-        Me.Label11.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.Label11.AutoSize = True
-        Me.Label11.Location = New System.Drawing.Point(621, 10)
-        Me.Label11.Name = "Label11"
-        Me.Label11.Size = New System.Drawing.Size(78, 15)
-        Me.Label11.TabIndex = 4
-        Me.Label11.Text = "Expose Name"
-        '
-        'Label10
-        '
-        Me.Label10.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.Label10.AutoSize = True
-        Me.Label10.Location = New System.Drawing.Point(591, 10)
-        Me.Label10.Name = "Label10"
-        Me.Label10.Size = New System.Drawing.Size(20, 15)
-        Me.Label10.TabIndex = 3
-        Me.Label10.Text = "EX"
-        '
-        'Label2
-        '
-        Me.Label2.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.Label2.AutoSize = True
-        Me.Label2.Location = New System.Drawing.Point(429, 10)
-        Me.Label2.Name = "Label2"
-        Me.Label2.Size = New System.Drawing.Size(24, 15)
-        Me.Label2.TabIndex = 5
-        Me.Label2.Text = "CN"
-        '
-        'Label3
-        '
-        Me.Label3.Anchor = System.Windows.Forms.AnchorStyles.Left
-        Me.Label3.AutoSize = True
-        Me.Label3.Location = New System.Drawing.Point(459, 10)
-        Me.Label3.Name = "Label3"
-        Me.Label3.Size = New System.Drawing.Size(66, 15)
-        Me.Label3.TabIndex = 6
-        Me.Label3.Text = "New Name"
-        '
-        'PanelVariables
-        '
-        Me.PanelVariables.Anchor = CType((((System.Windows.Forms.AnchorStyles.Top Or System.Windows.Forms.AnchorStyles.Bottom) _
-            Or System.Windows.Forms.AnchorStyles.Left) _
-            Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.PanelVariables.BackColor = System.Drawing.SystemColors.ControlLightLight
-        Me.PanelVariables.Controls.Add(Me.ExTableLayoutPanelVariables)
-        Me.PanelVariables.Location = New System.Drawing.Point(5, 65)
-        Me.PanelVariables.Name = "PanelVariables"
-        Me.PanelVariables.Size = New System.Drawing.Size(750, 200)
-        Me.PanelVariables.TabIndex = 6
-        '
-        'ExTableLayoutPanelVariables
-        '
-        Me.ExTableLayoutPanelVariables.AutoScroll = True
-        Me.ExTableLayoutPanelVariables.BackColor = System.Drawing.SystemColors.ControlLightLight
-        Me.ExTableLayoutPanelVariables.ColumnCount = 1
-        Me.ExTableLayoutPanelVariables.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
-        Me.ExTableLayoutPanelVariables.Controls.Add(Me.UcEditVariables1, 0, 0)
-        Me.ExTableLayoutPanelVariables.Dock = System.Windows.Forms.DockStyle.Fill
-        Me.ExTableLayoutPanelVariables.Location = New System.Drawing.Point(0, 0)
-        Me.ExTableLayoutPanelVariables.Name = "ExTableLayoutPanelVariables"
-        Me.ExTableLayoutPanelVariables.RowCount = 2
-        Me.ExTableLayoutPanelVariables.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 35.0!))
-        Me.ExTableLayoutPanelVariables.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 35.0!))
-        Me.ExTableLayoutPanelVariables.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 20.0!))
-        Me.ExTableLayoutPanelVariables.Size = New System.Drawing.Size(750, 200)
-        Me.ExTableLayoutPanelVariables.TabIndex = 0
-        Me.ExTableLayoutPanelVariables.Task = Nothing
-        '
-        'UcEditVariables1
-        '
-        Me.UcEditVariables1.ChangeName = False
-        Me.UcEditVariables1.Dock = System.Windows.Forms.DockStyle.Fill
-        Me.UcEditVariables1.Expose = False
-        Me.UcEditVariables1.ExposeName = ""
-        Me.UcEditVariables1.Font = New System.Drawing.Font("Microsoft Sans Serif", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.UcEditVariables1.Formula = ""
-        Me.UcEditVariables1.Location = New System.Drawing.Point(4, 4)
-        Me.UcEditVariables1.Margin = New System.Windows.Forms.Padding(4)
-        Me.UcEditVariables1.Name = "UcEditVariables1"
-        Me.UcEditVariables1.NewName = ""
-        Me.UcEditVariables1.NotifyVariableEditor = False
-        Me.UcEditVariables1.Selected = False
-        Me.UcEditVariables1.Size = New System.Drawing.Size(742, 27)
-        Me.UcEditVariables1.TabIndex = 0
-        Me.UcEditVariables1.UnitType = ""
-        Me.UcEditVariables1.VariableEditor = Nothing
-        Me.UcEditVariables1.VariableName = ""
         '
         'Panel3
         '
-        Me.Panel3.Anchor = CType(((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Left) _
-            Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.Panel3.BackColor = System.Drawing.Color.LightSteelBlue
         Me.Panel3.Controls.Add(Me.Label13)
         Me.Panel3.Controls.Add(Me.Label12)
-        Me.Panel3.Location = New System.Drawing.Point(5, 265)
+        Me.Panel3.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.Panel3.Location = New System.Drawing.Point(3, 225)
         Me.Panel3.Name = "Panel3"
-        Me.Panel3.Size = New System.Drawing.Size(750, 50)
+        Me.Panel3.Size = New System.Drawing.Size(753, 44)
         Me.Panel3.TabIndex = 7
         '
         'Label13
@@ -385,40 +225,149 @@ Partial Class FormVariableInputEditor
         'ButtonHelp2
         '
         Me.ButtonHelp2.Anchor = CType((System.Windows.Forms.AnchorStyles.Bottom Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
-        Me.ButtonHelp2.Location = New System.Drawing.Point(675, 324)
+        Me.ButtonHelp2.Location = New System.Drawing.Point(675, 6)
         Me.ButtonHelp2.Name = "ButtonHelp2"
         Me.ButtonHelp2.Size = New System.Drawing.Size(75, 25)
         Me.ButtonHelp2.TabIndex = 9
         Me.ButtonHelp2.Text = "Help"
         Me.ButtonHelp2.UseVisualStyleBackColor = True
         '
+        'TableLayoutPanel1
+        '
+        Me.TableLayoutPanel1.ColumnCount = 1
+        Me.TableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.TableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 20.0!))
+        Me.TableLayoutPanel1.Controls.Add(Me.Panel3, 0, 1)
+        Me.TableLayoutPanel1.Controls.Add(Me.TableLayoutPanel2, 0, 2)
+        Me.TableLayoutPanel1.Controls.Add(Me.DGVOperations, 0, 0)
+        Me.TableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.TableLayoutPanel1.Location = New System.Drawing.Point(0, 25)
+        Me.TableLayoutPanel1.Name = "TableLayoutPanel1"
+        Me.TableLayoutPanel1.RowCount = 3
+        Me.TableLayoutPanel1.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.TableLayoutPanel1.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 50.0!))
+        Me.TableLayoutPanel1.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 40.0!))
+        Me.TableLayoutPanel1.Size = New System.Drawing.Size(759, 312)
+        Me.TableLayoutPanel1.TabIndex = 10
+        '
+        'TableLayoutPanel2
+        '
+        Me.TableLayoutPanel2.ColumnCount = 4
+        Me.TableLayoutPanel2.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.TableLayoutPanel2.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 100.0!))
+        Me.TableLayoutPanel2.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 100.0!))
+        Me.TableLayoutPanel2.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 100.0!))
+        Me.TableLayoutPanel2.Controls.Add(Me.ButtonHelp2, 3, 0)
+        Me.TableLayoutPanel2.Controls.Add(Me.ButtonCancel, 2, 0)
+        Me.TableLayoutPanel2.Controls.Add(Me.ButtonOK, 1, 0)
+        Me.TableLayoutPanel2.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.TableLayoutPanel2.Location = New System.Drawing.Point(3, 275)
+        Me.TableLayoutPanel2.Name = "TableLayoutPanel2"
+        Me.TableLayoutPanel2.RowCount = 1
+        Me.TableLayoutPanel2.RowStyles.Add(New System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
+        Me.TableLayoutPanel2.Size = New System.Drawing.Size(753, 34)
+        Me.TableLayoutPanel2.TabIndex = 8
+        '
+        'DGVOperations
+        '
+        Me.DGVOperations.AllowUserToResizeRows = False
+        DataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle1.BackColor = System.Drawing.Color.LightSteelBlue
+        DataGridViewCellStyle1.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle1.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle1.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle1.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle1.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.DGVOperations.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle1
+        Me.DGVOperations.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
+        Me.DGVOperations.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.VariableNameCol, Me.FormulaCol, Me.UnitTypeCol, Me.ChangeNameCol, Me.NewNameCol, Me.ExposeCol, Me.ExposeNameCol})
+        Me.DGVOperations.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.DGVOperations.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnEnter
+        Me.DGVOperations.EnableHeadersVisualStyles = False
+        Me.DGVOperations.Location = New System.Drawing.Point(3, 3)
+        Me.DGVOperations.Name = "DGVOperations"
+        Me.DGVOperations.RowHeadersWidth = 30
+        Me.DGVOperations.Size = New System.Drawing.Size(753, 216)
+        Me.DGVOperations.TabIndex = 9
+        '
+        'VariableNameCol
+        '
+        Me.VariableNameCol.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill
+        Me.VariableNameCol.HeaderText = "Variable"
+        Me.VariableNameCol.Name = "VariableNameCol"
+        Me.VariableNameCol.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
+        '
+        'FormulaCol
+        '
+        Me.FormulaCol.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill
+        Me.FormulaCol.HeaderText = "Number / Formula"
+        Me.FormulaCol.Name = "FormulaCol"
+        Me.FormulaCol.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
+        '
+        'UnitTypeCol
+        '
+        Me.UnitTypeCol.HeaderText = "Unit Type"
+        Me.UnitTypeCol.Name = "UnitTypeCol"
+        '
+        'ChangeNameCol
+        '
+        Me.ChangeNameCol.HeaderText = "CN"
+        Me.ChangeNameCol.Name = "ChangeNameCol"
+        Me.ChangeNameCol.Width = 30
+        '
+        'NewNameCol
+        '
+        Me.NewNameCol.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill
+        Me.NewNameCol.HeaderText = "New Name"
+        Me.NewNameCol.Name = "NewNameCol"
+        Me.NewNameCol.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
+        '
+        'ExposeCol
+        '
+        Me.ExposeCol.HeaderText = "EX"
+        Me.ExposeCol.Name = "ExposeCol"
+        Me.ExposeCol.Width = 30
+        '
+        'ExposeNameCol
+        '
+        Me.ExposeNameCol.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill
+        Me.ExposeNameCol.HeaderText = "Expose Name"
+        Me.ExposeNameCol.Name = "ExposeNameCol"
+        Me.ExposeNameCol.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
+        '
+        'ContextMenuStrip1
+        '
+        Me.ContextMenuStrip1.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.InsertPropertyToolStripMenuItem})
+        Me.ContextMenuStrip1.Name = "ContextMenuStrip1"
+        Me.ContextMenuStrip1.Size = New System.Drawing.Size(152, 26)
+        '
+        'InsertPropertyToolStripMenuItem
+        '
+        Me.InsertPropertyToolStripMenuItem.Name = "InsertPropertyToolStripMenuItem"
+        Me.InsertPropertyToolStripMenuItem.Size = New System.Drawing.Size(151, 22)
+        Me.InsertPropertyToolStripMenuItem.Text = "Insert property"
+        '
         'FormVariableInputEditor
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(7.0!, 15.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
-        Me.ClientSize = New System.Drawing.Size(759, 361)
-        Me.Controls.Add(Me.ButtonHelp2)
+        Me.ClientSize = New System.Drawing.Size(759, 337)
+        Me.Controls.Add(Me.TableLayoutPanel1)
         Me.Controls.Add(Me.ToolStripEditVariables)
-        Me.Controls.Add(Me.Panel3)
-        Me.Controls.Add(Me.PanelVariables)
-        Me.Controls.Add(Me.PanelHeader)
-        Me.Controls.Add(Me.ButtonCancel)
-        Me.Controls.Add(Me.ButtonOK)
         Me.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
         Me.Icon = CType(resources.GetObject("$this.Icon"), System.Drawing.Icon)
         Me.Margin = New System.Windows.Forms.Padding(4)
         Me.Name = "FormVariableInputEditor"
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent
         Me.Text = "Variable Input Editor"
-        Me.PanelHeader.ResumeLayout(False)
-        Me.ExTableLayoutPanel1.ResumeLayout(False)
-        Me.ExTableLayoutPanel1.PerformLayout()
-        Me.PanelVariables.ResumeLayout(False)
-        Me.ExTableLayoutPanelVariables.ResumeLayout(False)
         Me.Panel3.ResumeLayout(False)
         Me.Panel3.PerformLayout()
         Me.ToolStripEditVariables.ResumeLayout(False)
         Me.ToolStripEditVariables.PerformLayout()
+        Me.TableLayoutPanel1.ResumeLayout(False)
+        Me.TableLayoutPanel2.ResumeLayout(False)
+        CType(Me.DGVOperations, System.ComponentModel.ISupportInitialize).EndInit()
+        Me.ContextMenuStrip1.ResumeLayout(False)
         Me.ResumeLayout(False)
         Me.PerformLayout()
 
@@ -427,17 +376,7 @@ Partial Class FormVariableInputEditor
     Friend WithEvents ButtonOK As Button
     Friend WithEvents ButtonCancel As Button
     Friend WithEvents ToolTip1 As ToolTip
-    Friend WithEvents PanelHeader As Panel
-    Friend WithEvents PanelVariables As Panel
     Friend WithEvents Panel3 As Panel
-    Friend WithEvents ExTableLayoutPanel1 As ExTableLayoutPanel
-    Friend WithEvents ExTableLayoutPanelVariables As ExTableLayoutPanel
-    Friend WithEvents UcEditVariables1 As UCEditVariables
-    Friend WithEvents Label1 As Label
-    Friend WithEvents Label8 As Label
-    Friend WithEvents Label9 As Label
-    Friend WithEvents Label10 As Label
-    Friend WithEvents Label11 As Label
     Friend WithEvents Label13 As Label
     Friend WithEvents Label12 As Label
     Friend WithEvents ToolStripEditVariables As ToolStrip
@@ -453,7 +392,17 @@ Partial Class FormVariableInputEditor
     Friend WithEvents ToolStripLabel2 As ToolStripLabel
     Friend WithEvents ToolStripSeparator3 As ToolStripSeparator
     Friend WithEvents ButtonHelp As ToolStripButton
-    Friend WithEvents Label2 As Label
-    Friend WithEvents Label3 As Label
     Friend WithEvents ButtonHelp2 As Button
+    Friend WithEvents TableLayoutPanel1 As TableLayoutPanel
+    Friend WithEvents TableLayoutPanel2 As TableLayoutPanel
+    Friend WithEvents DGVOperations As DataGridView
+    Friend WithEvents ContextMenuStrip1 As ContextMenuStrip
+    Friend WithEvents InsertPropertyToolStripMenuItem As ToolStripMenuItem
+    Friend WithEvents VariableNameCol As DataGridViewTextBoxColumn
+    Friend WithEvents FormulaCol As DataGridViewTextBoxColumn
+    Friend WithEvents UnitTypeCol As DataGridViewComboBoxColumn
+    Friend WithEvents ChangeNameCol As DataGridViewCheckBoxColumn
+    Friend WithEvents NewNameCol As DataGridViewTextBoxColumn
+    Friend WithEvents ExposeCol As DataGridViewCheckBoxColumn
+    Friend WithEvents ExposeNameCol As DataGridViewTextBoxColumn
 End Class

@@ -45,6 +45,8 @@ Public Class TaskEditVariables
     End Property
 
 
+    Private Operations As EditVariableOperations
+
     Enum ControlNames
         Edit
         JSONString
@@ -106,72 +108,19 @@ Public Class TaskEditVariables
 
         OleMessageFilter.Register()
 
-        Dim tmpVariablesToEditDict As New Dictionary(Of String, Dictionary(Of String, String))
-        Dim VariablesToEditDict As New Dictionary(Of Integer, Dictionary(Of String, String))
-        Dim ColumnIndexString As String
-        Dim ColumnIndex As Integer
-        Dim RowIndex As Integer
+        Dim UC As New UtilsCommon
+
+        Dim Proceed As Boolean
+
+        Dim GetOperationsLogger As Logger = TaskLogger.AddLogger("Get variables to edit")
+
+        Proceed = GetOperations(GetOperationsLogger) ' Populates Me.Operations
+
 
         Dim DocDimensionDict As New Dictionary(Of String, SolidEdgeFrameworkSupport.Dimension)
         Dim DocVariableDict As New Dictionary(Of String, SolidEdgeFramework.variable)
 
         Dim Variables As SolidEdgeFramework.Variables = Nothing
-        Dim VariableListObject As SolidEdgeFramework.VariableList = Nothing
-        Dim Variable As SolidEdgeFramework.variable = Nothing
-        Dim Dimension As SolidEdgeFrameworkSupport.Dimension = Nothing
-
-        Dim VariablesToEdit As String = ""
-        Dim VariablesToExposeDict As New Dictionary(Of String, String)
-
-        Dim DocType As String
-
-        Dim UC As New UtilsCommon
-
-        Dim tf As Boolean
-
-        DocType = UC.GetDocType(SEDoc)
-
-        VariablesToEdit = Me.JSONString
-
-        If Not VariablesToEdit = "" Then
-            If VariablesToEdit.StartsWith("SavedSetting") Then
-                Dim UP As New UtilsPreferences
-
-                Dim EditVariablesSavedSettingsDict = UP.GetEditVariablesSavedSettings
-                Dim Key = Me.JSONString.Split(":"c)(1)
-                tmpVariablesToEditDict = EditVariablesSavedSettingsDict(Key)
-            Else
-                tmpVariablesToEditDict = Newtonsoft.Json.JsonConvert.DeserializeObject(Of Dictionary(Of String, Dictionary(Of String, String)))(VariablesToEdit)
-            End If
-            ' Dictionary format
-            '{
-            '    "1":
-            '    {
-            '        "VariableName":"v1"
-            '        "Formula":"1",
-            '        "UnitType":"Distance",
-            '        "ChangeName":"True",
-            '        "NewName":"length"
-            '        "Expose":"True",
-            '        "ExposeName":"var1"
-            '    },
-            '    "2":
-            '    ...
-            '}
-
-            For Each ColumnIndexString In tmpVariablesToEditDict.Keys
-                ColumnIndex = CInt(ColumnIndexString)
-                VariablesToEditDict(ColumnIndex) = New Dictionary(Of String, String)
-
-                For Each Key In tmpVariablesToEditDict(ColumnIndexString).Keys
-                    VariablesToEditDict(ColumnIndex)(Key) = tmpVariablesToEditDict(ColumnIndexString)(Key)
-                Next
-
-            Next
-
-        Else
-            TaskLogger.AddMessage("No variables provided")
-        End If
 
         If Not TaskLogger.HasErrors Then
             Variables = DirectCast(SEDoc.Variables, SolidEdgeFramework.Variables)
@@ -193,13 +142,14 @@ Public Class TaskEditVariables
 
             ' Process variables.
 
-            For Each RowIndex In VariablesToEditDict.Keys
-                Dim VariableName As String = VariablesToEditDict(RowIndex)("VariableName").Trim
+            For Each Operation As EditVariableOperation In Me.Operations.Items
 
-                Dim Formula As String = VariablesToEditDict(RowIndex)("Formula").Trim
+                Dim VariableName As String = Operation.VariableName.Trim
+
+                Dim Formula As String = Operation.Formula.Trim
                 Dim FullName As String = UC.GetFOAFilename(SEDoc.FullName)
 
-                Dim tmpFormula As String = Formula
+                Dim tmpFormula As String = Formula ' For error message only
 
                 Formula = UC.SubstitutePropertyFormulas(SEDoc, FullName, Formula, Me.PropertiesData, TaskLogger)
                 If Formula Is Nothing Then
@@ -207,22 +157,21 @@ Public Class TaskEditVariables
                     Continue For
                 End If
 
-                Dim UnitType As SolidEdgeConstants.UnitTypeConstants = UC.GetUnitType(VariablesToEditDict(RowIndex)("UnitType").Trim)
-                Dim ChangeName As Boolean = VariablesToEditDict(RowIndex)("ChangeName").Trim.ToLower = "true"
-                Dim NewName As String = VariablesToEditDict(RowIndex)("NewName").Trim
-                Dim Expose As Boolean = VariablesToEditDict(RowIndex)("Expose").Trim.ToLower = "true"
-                Dim ExposeName As String = VariablesToEditDict(RowIndex)("ExposeName").Trim
+                Dim UnitType As SolidEdgeConstants.UnitTypeConstants = UC.GetUnitType(Operation.UnitType.Trim)
+                Dim ChangeName As Boolean = Operation.ChangeName
+                Dim NewName As String = Operation.NewName.Trim
+                Dim Expose As Boolean = Operation.Expose
+                Dim ExposeName As String = Operation.ExposeName.Trim
 
-                tf = DocDimensionDict.Keys.Contains(VariableName)
-                tf = tf Or DocVariableDict.Keys.Contains(VariableName)
+                If Not (DocDimensionDict.Keys.Contains(VariableName) OrElse DocVariableDict.Keys.Contains(VariableName)) Then  ' Add it.
 
-                If Not tf Then  ' Add it.
                     If Me.AutoAddMissingVariable Then
                         If Formula = "" Then  ' Can't add a variable without a formula
                             TaskLogger.AddMessage($"Unable to add variable named '{VariableName}'.  No value or formula supplied.")
                             Continue For
                         End If
 
+                        Dim Variable As SolidEdgeFramework.variable = Nothing
                         Try
                             ' Pretty sure this must be a variable, not a dimension.
                             Variable = CType(Variables.Add(VariableName, Formula, UnitType), SolidEdgeFramework.variable)
@@ -243,6 +192,7 @@ Public Class TaskEditVariables
                 Else  ' Edit and/or Expose.
                     Try
                         If DocDimensionDict.Keys.Contains(VariableName) Then
+                            Dim Dimension As SolidEdgeFrameworkSupport.Dimension = Nothing
                             Dimension = DocDimensionDict(VariableName)
                             If ChangeName Then
                                 'Dimension.Name = NewName
@@ -259,6 +209,7 @@ Public Class TaskEditVariables
                             End If
 
                         ElseIf DocVariableDict.Keys.Contains(VariableName) Then
+                            Dim Variable As SolidEdgeFramework.variable = Nothing
                             Variable = DocVariableDict(VariableName)
                             If ChangeName Then
                                 Variable.Name = NewName
@@ -284,15 +235,6 @@ Public Class TaskEditVariables
 
         End If
 
-        'If Not TaskLogger.HasErrors Then
-        '    If SEDoc.ReadOnly Then
-        '        TaskLogger.AddMessage("Cannot save document marked 'Read Only'")
-        '    Else
-        '        SEDoc.Save()
-        '        SEApp.DoIdle()
-        '    End If
-        'End If
-
         If SEDoc.ReadOnly Then
             TaskLogger.AddMessage("Cannot save document marked 'Read Only'")
         Else
@@ -301,6 +243,55 @@ Public Class TaskEditVariables
         End If
 
     End Sub
+
+
+    Private Function GetOperations(SubLogger As Logger) As Boolean
+
+        Dim Proceed As Boolean = True
+
+        If Not IsValidOperationsJSONString(Me.JSONString) Then
+            Proceed = False
+            SubLogger.AddMessage("No variables provided")
+        Else
+            Dim tmpJSON = Me.JSONString
+
+            If tmpJSON.StartsWith("SavedSetting:") Then
+                Dim SavedSettings = New EditVariableSavedSettings(SubLogger)
+                Dim Savename As String = tmpJSON.Replace("SavedSetting:", "")
+                If SavedSettings.Items.ContainsKey(Savename) Then
+                    Me.Operations = SavedSettings.Items(Savename)
+                Else
+                    Proceed = False
+                    SubLogger.AddMessage($"Saved setting not found '{Me.JSONString}'")
+                End If
+            Else
+                Me.Operations = New EditVariableOperations(tmpJSON, SubLogger)
+                If SubLogger.HasErrors Then Proceed = False
+            End If
+
+            If Proceed AndAlso Me.Operations.Items.Count = 0 Then
+                Proceed = False
+                SubLogger.AddMessage("No variables provided")
+            End If
+        End If
+
+        Return Proceed
+    End Function
+
+    Private Function IsValidOperationsJSONString(tmpOperationsJSONString As String) As Boolean
+        Dim Proceed As Boolean = True
+
+        Proceed = Not tmpOperationsJSONString.Trim = ""
+
+        If Proceed Then
+            If Not tmpOperationsJSONString.StartsWith("SavedSetting:") Then
+                Dim tmpOps = New EditVariableOperations(tmpOperationsJSONString, Nothing)
+                Proceed = tmpOps.Items.Count > 0
+            End If
+        End If
+
+        Return Proceed
+    End Function
 
 
     Private Function GenerateTaskOptionsTLP() As ExTableLayoutPanel
@@ -353,7 +344,7 @@ Public Class TaskEditVariables
                 ErrorLogger.AddMessage("Select at least one type of file to process")
             End If
 
-            If (Me.JSONString = "") Or (Me.JSONString = "{}") Then
+            If Not IsValidOperationsJSONString(Me.JSONString) Then
                 ErrorLogger.AddMessage("Select at least one variable to edit")
             End If
         End If
@@ -368,9 +359,9 @@ Public Class TaskEditVariables
 
         Select Case Name
             Case ControlNames.Edit.ToString
-                Dim VariableInputEditor As New FormVariableInputEditor
+                Dim VariableInputEditor As New FormVariableInputEditor(Me.JSONString)
 
-                VariableInputEditor.JSONString = Me.JSONString
+                'VariableInputEditor.JSONString = Me.JSONString
                 VariableInputEditor.HelpURL = Me.HelpURL
 
                 VariableInputEditor.ShowDialog()
@@ -433,16 +424,16 @@ Public Class TaskEditVariables
 
         HelpString += vbCrLf + vbCrLf + "![Variable_Editor](My%20Project/media/variable_input_editor.png)"
 
-        HelpString += vbCrLf + vbCrLf + "The Variable name is required.  There are restrictions on the name.  "
+        HelpString += vbCrLf + vbCrLf + "The Variable name is required.  Rows without one are ignored."
+
+        HelpString += vbCrLf + vbCrLf + "If a variable on the list is not in the file, it can optionally be added.  "
+        HelpString += "Enable the `Add any variable` option to do so. There are restrictions on the name.  "
         HelpString += "It cannot start with a number.  It can only contain letters and numbers and the "
         HelpString += "underscore `_` character."
 
-        HelpString += vbCrLf + vbCrLf + "If a variable on the list is not in the file, it can optionally be added.  "
-        HelpString += "Set the behavior on the Options panel. "
-
         HelpString += vbCrLf + vbCrLf + "The number/formula is not required if only renaming or exposing an existing variable, "
-        HelpString += "otherwise it is.  If a formula references a variable not in the file, the "
-        HelpString += "program will report an error."
+        HelpString += "otherwise it is.  If a formula references a variable not in the file, "
+        HelpString += "the program will report an error."
 
         HelpString += vbCrLf + vbCrLf + "You can use a file property in the formula.  "
         HelpString += "Right-click the formula text box and select Insert Property to do so.  "
@@ -453,12 +444,12 @@ Public Class TaskEditVariables
         HelpString += "It is only used when adding a variable not already in the file.  "
         HelpString += "In that case, if a unit type is not specified, the default `distance` is assumed.  "
 
-        HelpString += vbCrLf + vbCrLf + "If renaming a variable, the new name has the same limitations as above. "
+        HelpString += vbCrLf + vbCrLf + "If renaming a variable, the new name has the same restrictions noted above. "
 
         HelpString += vbCrLf + vbCrLf + "If exposing a variable, the Expose name defaults to the variable name. "
         HelpString += "You can optionally change it.  The Expose name does not have restrictions like the variable name. "
 
-        HelpString += vbCrLf + vbCrLf + "The properties are processed in the order in the table. "
+        HelpString += vbCrLf + vbCrLf + "The variables are processed in the order in the table. "
         HelpString += "To change the order, select one or more rows and, on the toolbar `Row Tools` group, click the `Up` or `Down` arrow. "
         HelpString += "The `Delete` button removes the selected rows. "
         HelpString += "The list supports multi-select.  Use `CTRL-click` to select individual rows, `Shift-click` to select a range."

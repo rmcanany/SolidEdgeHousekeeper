@@ -784,31 +784,6 @@ Public Class UtilsPreferences
 
     End Function
 
-    Public Sub SaveEditVariablesSavedSettings(
-        EditVariablesSavedSettingsDict As Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String))))
-
-        Dim JSONString As String
-        Dim Filename = GetEditVariablesSavedSettingsFilename(CheckExisting:=False)
-
-        JSONString = Newtonsoft.Json.JsonConvert.SerializeObject(EditVariablesSavedSettingsDict)
-        IO.File.WriteAllText(Filename, JSONString)
-
-    End Sub
-
-    Public Function GetEditVariablesSavedSettings() As Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String)))
-        Dim EditVariablesSavedSettingsDict As New Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String)))
-        Dim JSONString As String
-        Dim Filename = GetEditVariablesSavedSettingsFilename(CheckExisting:=True)
-
-        If Not Filename = "" Then
-            JSONString = IO.File.ReadAllText(Filename)
-            EditVariablesSavedSettingsDict = Newtonsoft.Json.JsonConvert.DeserializeObject(
-                Of Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String))))(JSONString)
-        End If
-
-        Return EditVariablesSavedSettingsDict
-    End Function
-
 
 
     '###### TASK LIST SETTINGS ######

@@ -291,6 +291,7 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="My Project\HCEditProperties.vb" />
+    <Compile Include="My Project\HCEditVariables.vb" />
     <Compile Include="My Project\HCErrorLogger.vb" />
     <Compile Include="My Project\HCPropertiesData.vb" />
     <Compile Include="My Project\HCSavedExpressions.vb" />
@@ -382,12 +383,6 @@
     <Compile Include="My Project\HCIsolatedTaskProxy.vb" />
     <Compile Include="My Project\UtilsMaterials.vb" />
     <Compile Include="My Project\UtilsOccurrences.vb" />
-    <Compile Include="My Project\UCEditVariables.Designer.vb">
-      <DependentUpon>UCEditVariables.vb</DependentUpon>
-    </Compile>
-    <Compile Include="My Project\UCEditVariables.vb">
-      <SubType>UserControl</SubType>
-    </Compile>
     <Compile Include="My Project\UtilsPowerShell.vb" />
     <Compile Include="My Project\UtilsPreferences.vb" />
     <Compile Include="My Project\UtilsPropertyFilters.vb" />
@@ -529,9 +524,6 @@
       <LastGenOutput>Resources.Designer.vb</LastGenOutput>
       <CustomToolNamespace>My.Resources</CustomToolNamespace>
       <SubType>Designer</SubType>
-    </EmbeddedResource>
-    <EmbeddedResource Include="My Project\UCEditVariables.resx">
-      <DependentUpon>UCEditVariables.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="My Project\UCTaskControl.resx">
       <DependentUpon>UCTaskControl.vb</DependentUpon>

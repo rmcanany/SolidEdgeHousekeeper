@@ -4,21 +4,76 @@
 
 Public Class FormVariableInputEditor
     Public Property JSONString As String
-    Public Property UCList As List(Of UCEditVariables)
+    Public Property Operations As EditVariableOperations
+        Get
+            ' Read from the DataGridView
+
+            DGVOperations.EndEdit()
+
+            Dim tmpOperationsList As New EditVariableOperations
+
+            For Each Row As DataGridViewRow In DGVOperations.Rows
+                If Not Row.IsNewRow Then
+                    Dim tmpVariableName = DGVCellToString(Row.Cells(VariableNameCol.Name).Value)
+                    If tmpVariableName.Trim = "" Then Continue For
+
+                    Dim tmpOperation As New EditVariableOperation
+
+                    tmpOperation.VariableName = tmpVariableName
+                    tmpOperation.Formula = DGVCellToString(Row.Cells(FormulaCol.Name).Value)
+                    tmpOperation.UnitType = DGVCellToString(Row.Cells(UnitTypeCol.Name).Value).Trim
+                    tmpOperation.ChangeName = CBool(Row.Cells(ChangeNameCol.Name).Value)
+                    tmpOperation.NewName = DGVCellToString(Row.Cells(NewNameCol.Name).Value)
+                    tmpOperation.Expose = CBool(Row.Cells(ExposeCol.Name).Value)
+                    tmpOperation.ExposeName = DGVCellToString(Row.Cells(ExposeNameCol.Name).Value)
+
+                    tmpOperationsList.Items.Add(tmpOperation)
+                End If
+            Next
+
+            Return tmpOperationsList
+
+        End Get
+        Set(value As EditVariableOperations)
+            ' Populate the DataGridView
+
+            If Me.IsHandleCreated Then
+                DGVOperations.EndEdit()
+                DGVOperations.Rows.Clear()
+
+                For Each Operation As EditVariableOperation In value.Items
+
+                    Dim VariableName = Operation.VariableName
+                    Dim Formula = Operation.Formula
+                    Dim UnitType = Operation.UnitType
+                    Dim ChangeName = Operation.ChangeName
+                    Dim NewName = Operation.NewName
+                    Dim Expose = Operation.Expose
+                    Dim ExposeName = Operation.ExposeName
+
+                    DGVOperations.Rows.Add(VariableName, Formula, UnitType, ChangeName, NewName, Expose, ExposeName)
+                Next
+            End If
+        End Set
+    End Property
+    Public Property SavedSettings As EditVariableSavedSettings
+
     Public Property HelpURL As String
-    Public Property SavedSettingsDict As Dictionary(Of String, Dictionary(Of String, Dictionary(Of String, String)))
 
-    Private Property MultiselectAnchorIdx As Integer
+    Public Property PropertiesData As HCPropertiesData
+
+    Private SavedSettingsChanged As Boolean = False
 
 
-    Public Sub New()
+    Public Sub New(_JSONString As String)
 
         ' This call is required by the designer.
         InitializeComponent()
 
         ' Add any initialization after the InitializeComponent() call.
-        Me.UCList = New List(Of UCEditVariables)
 
+        Me.JSONString = _JSONString
+        Me.PropertiesData = Form_Main.PropertiesData
     End Sub
 
 
@@ -27,21 +82,41 @@ Public Class FormVariableInputEditor
         Dim s As String = ""
         Dim indent As String = "    "
 
-        For Each UC As UCEditVariables In UCList
+        Dim UC As New UtilsCommon
 
-            ' Ignore any with no VariableName
-            If Not UC.VariableName = "" Then
-                If UC.VariableName.Contains(" ") Then
-                    s = $"{s}{indent}Remove space characters from variable name '{UC.VariableName}'{vbCrLf}"
-                End If
-                If IsNumeric(UC.VariableName(0)) Then
-                    s = $"{s}{indent}Remove leading numbers from variable name '{UC.VariableName}'{vbCrLf}"
-                End If
-                If (UC.Formula = "") And (Not (UC.Expose Or UC.ChangeName)) Then
-                    s = $"{s}{indent}Enter a number/formula for '{UC.VariableName}'{vbCrLf}"
+        For Each Operation As EditVariableOperation In Me.Operations.Items
+            If Operation.VariableName.Trim = "" Then Continue For
+
+            If Operation.VariableName.Contains(" ") Then
+                s = $"{s}{indent}Remove space characters from variable name '{Operation.VariableName}'{vbCrLf}"
+            End If
+            If IsNumeric(Operation.VariableName(0)) Then
+                s = $"{s}{indent}Remove leading numbers from variable name '{Operation.VariableName}'{vbCrLf}"
+            End If
+            If Operation.Formula = "" AndAlso Not (Operation.Expose OrElse Operation.ChangeName) Then
+                s = $"{s}{indent}Enter a number/formula for '{Operation.VariableName}'{vbCrLf}"
+            End If
+            If UC.ContainsPropertyFormula(Operation.Formula) Then
+                If Me.PropertiesData Is Nothing OrElse Me.PropertiesData.Items.Count = 0 Then
+                    s = $"{s}{indent}Template properties needed for formula '{Operation.Formula}' not found.  "
+                    s = $"{s}Populate them on the Configuration Tab -- Templates Page.{vbCrLf}"
                 End If
             End If
-
+            If Operation.ChangeName Then
+                If Operation.NewName.Trim = "" Then
+                    s = $"{s}{indent}Enter the new name for '{Operation.VariableName}'{vbCrLf}"
+                Else
+                    If Operation.NewName.Contains(" ") Then
+                        s = $"{s}{indent}Remove space characters from new variable name '{Operation.NewName}'{vbCrLf}"
+                    End If
+                    If IsNumeric(Operation.NewName(0)) Then
+                        s = $"{s}{indent}Remove leading numbers from new variable name '{Operation.NewName}'{vbCrLf}"
+                    End If
+                End If
+            End If
+            If Operation.Expose AndAlso Operation.ExposeName.Trim = "" Then
+                s = $"{s}{indent}Enter the exposed name for '{Operation.VariableName}'{vbCrLf}"
+            End If
         Next
 
         If Not s = "" Then
@@ -53,164 +128,170 @@ Public Class FormVariableInputEditor
         Return InputsOK
     End Function
 
-    Private Function CreateJSONDict() As Dictionary(Of String, Dictionary(Of String, String))
-        Dim JSONDict As New Dictionary(Of String, Dictionary(Of String, String))
+    Private Function DGVCellToString(DGVCellValue As Object) As String
+        Dim OutString As String = ""
 
-        Dim i = 0
+        OutString = CStr(DGVCellValue)
+        If OutString Is Nothing Then OutString = ""
 
-        For Each UC As UCEditVariables In UCList
-            If Not UC.VariableName = "" Then
-                Dim d = New Dictionary(Of String, String)
-                d("VariableName") = UC.VariableName
-                d("Formula") = UC.Formula
-                d("UnitType") = UC.UnitType
-                d("ChangeName") = CStr(UC.ChangeName)
-                d("NewName") = UC.NewName
-                d("Expose") = CStr(UC.Expose)
-                d("ExposeName") = UC.ExposeName
-
-                JSONDict(CStr(i)) = d
-
-                i += 1
-            End If
-        Next
-
-        Return JSONDict
+        Return OutString
     End Function
 
-    Public Sub PopulateUCList(JSONDict As Dictionary(Of String, Dictionary(Of String, String)))
-        Dim NewUC As UCEditVariables
 
-        Me.UCList.Clear()
+    Private Sub FormVariableInputEditor_Load(sender As System.Object, e As System.EventArgs) Handles MyBase.Load
 
-        For Each Key As String In JSONDict.Keys
-            NewUC = New UCEditVariables(Me)
-            NewUC.VariableName = JSONDict(Key)("VariableName")
-            NewUC.Formula = JSONDict(Key)("Formula")
-            NewUC.UnitType = JSONDict(Key)("UnitType")
-            NewUC.ChangeName = CBool(JSONDict(Key)("ChangeName"))
-            NewUC.NewName = JSONDict(Key)("NewName")
-            NewUC.Expose = CBool(JSONDict(Key)("Expose"))
-            NewUC.ExposeName = JSONDict(Key)("ExposeName")
+        Dim ErrorLogger As New HCErrorLogger("Housekeeper")
+        Dim StartupLogger As Logger = ErrorLogger.AddFile("Startup")
 
-            NewUC.ReconcileFormWithProps()
+        Me.SavedSettings = New EditVariableSavedSettings(StartupLogger)
 
-            NewUC.Dock = DockStyle.Fill
-
-            UCList.Add(NewUC)
+        ComboBoxSavedSettings.Items.Add("")
+        For Each Name As String In Me.SavedSettings.Items.Keys
+            ComboBoxSavedSettings.Items.Add(Name)
         Next
+
+        If Me.JSONString.StartsWith("SavedSetting:") Then  'eg, SavedSetting:ParamFix
+            Dim Name As String = Me.JSONString.Replace("SavedSetting:", "")
+            If Me.SavedSettings.Items.ContainsKey(Name) Then
+                ComboBoxSavedSettings.Text = Name
+                Me.Operations = Me.SavedSettings.Items(Name)
+            Else
+                Me.Operations = New EditVariableOperations("", StartupLogger)
+                StartupLogger.AddMessage($"Warning: Saved setting not found '{Name}'")
+            End If
+        Else
+            Me.Operations = New EditVariableOperations(Me.JSONString, StartupLogger)
+        End If
+
+        ' Populate unit types
+        UnitTypeCol.Items.Clear()
+        UnitTypeCol.Items.Add("")
+
+        Dim UnitTypeConstant As SolidEdgeConstants.UnitTypeConstants
+        For Each UnitTypeConstant In System.Enum.GetValues(GetType(SolidEdgeConstants.UnitTypeConstants))
+            UnitTypeCol.Items.Add(UnitTypeConstant.ToString.Replace("igUnit", ""))
+        Next
+
+        ErrorLogger.ReportErrors(UseMessageBox:=True)
 
     End Sub
 
-    Public Sub PopulateForm()
+    Private Sub ButtonOK_Click(sender As Object, e As EventArgs) Handles ButtonOK.Click
 
-        Dim JSONDict As New Dictionary(Of String, Dictionary(Of String, String))
+        If Not CheckInputs() Then Exit Sub
 
-        Try
-            If Not (Me.JSONString = "" Or Me.JSONString = "{}") Then
-                JSONDict = Newtonsoft.Json.JsonConvert.DeserializeObject(Of Dictionary(Of String, Dictionary(Of String, String)))(Me.JSONString)
+        Dim EndLogger As New HCErrorLogger("Housekeeper")
+        Dim SubLogger As Logger = EndLogger.AddFile("Parameter check")
+
+        Dim SavedName As String = ComboBoxSavedSettings.Text.Trim
+
+        If SavedName = "" Then
+            ' TODO: Pass Operations object to and from the caller, not JSONString.
+            Me.JSONString = Me.Operations.ToJSON
+        ElseIf Me.SavedSettings.Items.ContainsKey(SavedName) Then
+            If Me.Operations.Equals(Me.SavedSettings.Items(SavedName)) Then
+                Me.JSONString = $"SavedSetting:{SavedName}"
+            Else
+                SubLogger.AddMessage($"Saved setting out of date '{SavedName}'.  Please save it, or delete the name in the combobox.")
+            End If
+        Else
+            SubLogger.AddMessage($"Saved setting not found '{SavedName}'.  Please save it, or delete the name in the combobox.")
+        End If
+
+        If EndLogger.HasErrors Then
+            EndLogger.ReportErrors(UseMessageBox:=True)
+            Exit Sub
+        End If
+
+        If SavedSettingsChanged Then
+            Dim SaveLogger As New HCErrorLogger("Housekeeper")
+            Dim SaveSubLogger As Logger = SaveLogger.AddFile("Save settings")
+
+            SavedSettings.Save(SaveSubLogger)
+
+            If SaveLogger.HasErrors Then
+                Dim s As String = ""
+                For Each Message As String In SaveSubLogger.GetMessages
+                    s = $"{s}{Message}{vbCrLf}"
+                Next
+                s = $"{s}{vbCrLf}Do you wish to continue?"
+                Dim Result = MsgBox(s, vbYesNo)
+                If Result = DialogResult.No Then
+                    Exit Sub
+                End If
             End If
 
-            PopulateUCList(JSONDict)
-        Catch ex As Exception
-        End Try
+        End If
 
-        UpdateForm()
+        Me.DialogResult = DialogResult.OK
 
     End Sub
 
-    Private Sub UpdateForm()
-        ExTableLayoutPanelVariables.Controls.Clear()
-        ExTableLayoutPanelVariables.RowStyles.Clear()
+    Private Sub ButtonCancel_Click(sender As Object, e As EventArgs) Handles ButtonCancel.Click
+        Me.DialogResult = DialogResult.Cancel
+    End Sub
 
-        ' Shouldn't need this, but it doesn't work without it.
-        ExTableLayoutPanelVariables.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
 
-        ' Not true, but it doesn't work without it.
-        ExTableLayoutPanelVariables.RowCount = 1
+    Private Sub ComboBoxSavedSettings_SelectedIndexChanged(sender As Object, e As EventArgs) Handles ComboBoxSavedSettings.SelectedIndexChanged
+        Dim Name As String = ComboBoxSavedSettings.Text
 
-        Dim NeedANewRow As Boolean = True
-
-        For Each UC As UCEditVariables In UCList
-            ExTableLayoutPanelVariables.RowCount += 1
-            ExTableLayoutPanelVariables.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-            ExTableLayoutPanelVariables.Controls.Add(UC)
-            If UC.VariableName = "" Then
-                NeedANewRow = False
-            End If
-        Next
-
-        If NeedANewRow Then
-            AddRow()
+        If Me.SavedSettings.Items.ContainsKey(Name) Then
+            Me.Operations = SavedSettings.Items(Name)
+            If Not ComboBoxSavedSettings.Items.Contains(Name) Then ComboBoxSavedSettings.Items.Add(Name)
         End If
 
     End Sub
 
-    Public Sub AddRow()
-        Dim NewUC As New UCEditVariables(Me)
-        NewUC.Dock = DockStyle.Fill
-        Me.UCList.Add(NewUC)
+    Private Sub ButtonSaveSetting_Click(sender As Object, e As EventArgs) Handles ButtonSaveSetting.Click
+        Dim Name As String = ComboBoxSavedSettings.Text.Trim
+        Dim Proceed As Boolean = True
 
-        ExTableLayoutPanelVariables.RowCount += 1
-        ExTableLayoutPanelVariables.RowStyles.Add(New RowStyle(SizeType.Absolute, 35))
-        ExTableLayoutPanelVariables.Controls.Add(NewUC)
+        If Name = "" Then
+            Dim FTP As New FormTextPrompt
+            FTP.Text = "Enter name"
+            FTP.TextBoxInput.Text = Name
+            FTP.LabelPrompt.Text = FTP.Text
+            Dim Result = FTP.ShowDialog()
+
+            If Result = DialogResult.OK Then
+                Name = FTP.TextBoxInput.Text.Trim
+                If Name = "" Then
+                    Proceed = False
+                    MsgBox("Name cannot be blank", vbOKOnly)
+                End If
+            Else
+                Proceed = False
+            End If
+        End If
+
+        If Proceed And Me.SavedSettings.Items.ContainsKey(Name) Then
+            Dim Result = MsgBox($"Name '{Name}' already exists.  Do you want to replace it?", vbYesNo)
+            If Result = vbNo Then
+                Proceed = False
+            End If
+        End If
+
+        If Proceed Then
+            If Not Me.SavedSettings.Items.ContainsKey(Name) Then ComboBoxSavedSettings.Items.Add(Name)
+            Me.SavedSettings.Items(Name) = Me.Operations
+            ComboBoxSavedSettings.Text = Name
+            SavedSettingsChanged = True
+        End If
 
     End Sub
 
+    Private Sub ButtonDeleteSetting_Click(sender As Object, e As EventArgs) Handles ButtonDeleteSetting.Click
+        Dim Name As String = ComboBoxSavedSettings.Text
+
+        If Me.SavedSettings.Items.ContainsKey(Name) Then Me.SavedSettings.Items.Remove(Name)
+        ComboBoxSavedSettings.Items.Remove(Name)
+        ComboBoxSavedSettings.Text = ""
+        SavedSettingsChanged = True
+
+    End Sub
+
+
     Private Sub MoveRow(Direction As String)
-        'Dim SelectedRow As Integer = GetSelectedRow()
-        'Dim tmpUCList As New List(Of UCEditVariables)
-        'Dim tf As Boolean
-
-        'tf = Direction.ToLower = "up"
-        'tf = tf Or Direction.ToLower = "down"
-        'If Not tf Then
-        '    MsgBox($"Unrecognized direction '{Direction}'")
-        '    Exit Sub
-        'End If
-
-        ''Can't move up from the top
-        'tf = (SelectedRow = 0) And (Direction = "up")
-
-        ''Can't move down from the bottom
-        'Dim Bottom = UCList.Count - 1
-        'tf = tf Or ((SelectedRow >= Bottom) And (Direction = "down"))
-
-        'If Not tf Then
-        '    For i As Integer = 0 To Me.UCList.Count - 1
-
-        '        Select Case Direction
-
-        '            Case "up"
-        '                If i = SelectedRow - 1 Then
-        '                    tmpUCList.Add(Me.UCList(i + 1))
-        '                ElseIf i = SelectedRow Then
-        '                    tmpUCList.Add(Me.UCList(i - 1))
-        '                Else
-        '                    tmpUCList.Add(Me.UCList(i))
-        '                End If
-
-        '            Case "down"
-        '                If i = SelectedRow Then
-        '                    tmpUCList.Add(Me.UCList(i + 1))
-        '                ElseIf i = SelectedRow + 1 Then
-        '                    tmpUCList.Add(Me.UCList(i - 1))
-        '                Else
-        '                    tmpUCList.Add(Me.UCList(i))
-        '                End If
-
-        '            Case Else
-        '                MsgBox($"Unrecognized direction '{Direction}'")
-
-        '        End Select
-
-        '    Next
-
-        '    Me.UCList = tmpUCList
-
-        'End If
-
-        'UpdateForm()
 
         If Not (Direction.ToLower = "up" Or Direction.ToLower = "down") Then
             MsgBox($"Unrecognized direction '{Direction}'", vbOKOnly)
@@ -220,276 +301,70 @@ Public Class FormVariableInputEditor
         Dim SelectedRows As List(Of Integer) = GetSelectedRows()
 
         If SelectedRows.Count = 0 Then
-            MsgBox("No row is selected.  Select one by enabling its checkbox.")
+            MsgBox("No row is selected.  Click one or more row headers (first cell of the row) to select.", vbOKOnly)
             Exit Sub
         End If
         If Direction.ToLower = "up" And SelectedRows.Contains(0) Then Exit Sub
         If Direction.ToLower = "down" Then
-            ' Deal with NewRow
-            Dim tmpUC As UCEditVariables = UCList(UCList.Count - 1)
-            If tmpUC.VariableName = "" Then
-                If SelectedRows.Contains(UCList.Count - 2) Then Exit Sub
-            Else
-                If SelectedRows.Contains(UCList.Count - 1) Then Exit Sub
-            End If
+            If SelectedRows.Contains(Me.DGVOperations.Rows.Count - 2) Then Exit Sub
         End If
 
-        Dim tmpUCList As New List(Of UCEditVariables)
-        For Each UC As UCEditVariables In UCList
-            tmpUCList.Add(UC)
+        Dim tmpRowList As New List(Of DataGridViewRow)
+        For Each Row As DataGridViewRow In Me.DGVOperations.Rows
+            If Not Row.IsNewRow Then tmpRowList.Add(Row)
         Next
 
         If Direction.ToLower = "up" Then
-
-            If Not MultiselectAnchorIdx = -1 Then MultiselectAnchorIdx -= 1
-
-            For i As Integer = 0 To tmpUCList.Count - 2  ' From top to second-from-bottom
-                Dim NextUC As UCEditVariables = tmpUCList(i + 1)
-                If NextUC.Selected Then
-                    Dim tmpUC As UCEditVariables = tmpUCList(i)
-                    tmpUCList(i) = NextUC
-                    tmpUCList(i + 1) = tmpUC
+            For i As Integer = 0 To tmpRowList.Count - 2  ' From top to second-from-bottom
+                Dim NextRow As DataGridViewRow = tmpRowList(i + 1)
+                If NextRow.Selected Then
+                    Dim tmpRow As DataGridViewRow = tmpRowList(i)
+                    tmpRowList(i) = NextRow
+                    tmpRowList(i + 1) = tmpRow
                 End If
             Next
         Else
-
-            If Not MultiselectAnchorIdx = -1 Then MultiselectAnchorIdx += 1
-
-            For i As Integer = tmpUCList.Count - 1 To 1 Step -1 ' From bottom to second-from-top
-                Dim PreviousUC As UCEditVariables = tmpUCList(i - 1)
-                Dim PProp = PreviousUC.VariableName
-                If PreviousUC.Selected Then
-                    Dim tmpUC As UCEditVariables = tmpUCList(i)
-                    Dim tmpProp = tmpUC.VariableName
-                    tmpUCList(i) = PreviousUC
-                    tmpUCList(i - 1) = tmpUC
+            For i As Integer = tmpRowList.Count - 1 To 1 Step -1 ' From bottom to second-from-top
+                Dim PreviousRow As DataGridViewRow = tmpRowList(i - 1)
+                'Dim PProp = PreviousUC.PropertyName
+                If PreviousRow.Selected Then
+                    Dim tmpRow As DataGridViewRow = tmpRowList(i)
+                    'Dim tmpProp = tmpUC.PropertyName
+                    tmpRowList(i) = PreviousRow
+                    tmpRowList(i - 1) = tmpRow
                 End If
             Next
         End If
 
-        Me.UCList = tmpUCList
-
-        UpdateForm()
-    End Sub
-
-    Private Function GetSelectedRow() As Integer
-        Dim SelectedRow As Integer = -1
-
-        Dim i = 0
-        For Each UC As UCEditVariables In UCList
-            If UC.Selected Then
-                If UC.Selected Then SelectedRow = i
-                Exit For
-            End If
-            i += 1
+        Dim WasSelected As New List(Of Boolean)
+        For Each Row As DataGridViewRow In tmpRowList
+            WasSelected.Add(Row.Selected)
         Next
 
-        Return SelectedRow
-    End Function
+        Me.DGVOperations.Rows.Clear()
+        For i = 0 To tmpRowList.Count - 1
+            Dim Row As DataGridViewRow = tmpRowList(i)
+            DGVOperations.Rows.Add(Row)
+            Row.Selected = WasSelected(i)
+        Next
+
+    End Sub
 
     Private Function GetSelectedRows() As List(Of Integer)
         Dim SelectedRows As New List(Of Integer)
 
         Dim i = 0
-        For Each UC As UCEditVariables In UCList
-            If UC.Selected Then
-                If UC.Selected Then SelectedRows.Add(i)
+        For Each Row As DataGridViewRow In Me.DGVOperations.Rows
+            If Not Row.IsNewRow Then
+                If Row.Selected Then
+                    If Row.Selected Then SelectedRows.Add(i)
+                End If
+                i += 1
             End If
-            i += 1
         Next
 
         Return SelectedRows
     End Function
-
-    Private Function GetUCIdx(UC As UCEditVariables) As Integer
-        Dim Idx As Integer
-        For i As Integer = 0 To UCList.Count - 1
-            Dim tmpUC As UCEditVariables = UCList(i)
-            If tmpUC Is UC Then
-                Idx = i
-                Exit For
-            End If
-        Next
-        Return Idx
-    End Function
-
-
-
-    Public Sub UCChanged(ChangedUC As UCEditVariables)
-
-        Dim NeedANewRow As Boolean = True
-
-        For Each UC As UCEditVariables In UCList
-            If UC.VariableName = "" Then
-                NeedANewRow = False
-            End If
-        Next
-
-        If NeedANewRow Then
-            AddRow()
-        End If
-
-    End Sub
-
-    Public Sub UCSelectionChanged(ChangedUC As UCEditVariables, ModifierKeys As Windows.Forms.Keys)
-        Select Case ModifierKeys
-            Case Keys.None
-                MultiselectAnchorIdx = -1
-                Dim ChangedUCIdx As Integer = GetUCIdx(ChangedUC)
-
-                For i As Integer = 0 To UCList.Count - 1
-                    Dim tmpUC As UCEditVariables = UCList(i)
-                    tmpUC.NotifyVariableEditor = False
-                    If i = ChangedUCIdx Then
-                        If ChangedUC.Selected Then
-                            MultiselectAnchorIdx = ChangedUCIdx
-                        End If
-                    Else
-                        tmpUC.Selected = False
-                    End If
-                    tmpUC.NotifyVariableEditor = True
-                Next
-
-            Case Keys.Control
-                MultiselectAnchorIdx = -1
-                ' Nothing to do here
-
-            Case Keys.Shift
-                If Not MultiselectAnchorIdx = -1 Then
-                    Dim ChangedUCIDx As Integer = GetUCIdx(ChangedUC)
-                    If Not MultiselectAnchorIdx = ChangedUCIDx Then
-                        Dim IdxStart As Integer
-                        Dim IdxEnd As Integer
-                        If ChangedUCIDx > MultiselectAnchorIdx Then
-                            IdxStart = MultiselectAnchorIdx
-                            IdxEnd = ChangedUCIDx
-                        Else
-                            IdxStart = ChangedUCIDx
-                            IdxEnd = MultiselectAnchorIdx
-                        End If
-
-                        For i As Integer = 0 To UCList.Count - 1
-                            Dim tmpUC As UCEditVariables = UCList(i)
-                            tmpUC.NotifyVariableEditor = False
-                            If i >= IdxStart And i <= IdxEnd Then
-                                tmpUC.Selected = True
-                            Else
-                                tmpUC.Selected = False
-                            End If
-                            tmpUC.NotifyVariableEditor = True
-                        Next
-                    End If
-                End If
-
-        End Select
-
-        UCChanged(ChangedUC)
-
-    End Sub
-
-
-
-
-    Private Sub FormVariableInputEditor_Load(sender As System.Object, e As System.EventArgs) Handles MyBase.Load
-
-        'PopulateForm()
-
-        Dim UP As New UtilsPreferences
-        Me.SavedSettingsDict = UP.GetEditVariablesSavedSettings()
-
-        ComboBoxSavedSettings.Items.Add("")
-        For Each Key As String In Me.SavedSettingsDict.Keys
-            ComboBoxSavedSettings.Items.Add(Key)
-        Next
-
-        If Me.JSONString.Contains("SavedSetting:") Then 'SavedSetting:FP
-            Dim Key As String = Me.JSONString.Replace("SavedSetting:", "")
-            If Me.SavedSettingsDict.Keys.Contains(Key) Then
-                Me.JSONString = Newtonsoft.Json.JsonConvert.SerializeObject(Me.SavedSettingsDict(Key))
-                ComboBoxSavedSettings.Text = Key
-            Else
-                MsgBox($"Saved setting not found: '{Key}'", vbOKOnly)
-            End If
-        End If
-
-        ''Update ComboBoxSavedSettings.Text with a saved name if it exists.
-        'If Me.SavedSettingsDict IsNot Nothing AndAlso Me.SavedSettingsDict.Keys.Count > 0 Then
-        '    For Each SavedName As String In Me.SavedSettingsDict.Keys
-        '        Dim d As Dictionary(Of String, Dictionary(Of String, String)) = Me.SavedSettingsDict(SavedName)
-        '        Dim tmpJSONString As String = JsonConvert.SerializeObject(d)
-        '        If tmpJSONString = Me.JSONString Then
-        '            ComboBoxSavedSettings.Text = SavedName
-        '            Exit For
-        '        End If
-        '    Next
-        'End If
-
-        PopulateForm()
-
-
-    End Sub
-
-    Private Sub ButtonOK_Click(sender As Object, e As EventArgs) Handles ButtonOK.Click
-
-        If CheckInputs() Then
-            Dim UP As New UtilsPreferences
-            UP.SaveEditVariablesSavedSettings(Me.SavedSettingsDict)
-
-            Dim JSONDict As Dictionary(Of String, Dictionary(Of String, String))
-
-            JSONDict = CreateJSONDict()
-
-            'Me.JSONString = JsonConvert.SerializeObject(JSONDict)
-
-            Dim SavedName As String = ComboBoxSavedSettings.Text.Trim
-
-            Dim tmpJSONString = Newtonsoft.Json.JsonConvert.SerializeObject(JSONDict)
-            If SavedName = "" Then
-                Me.JSONString = tmpJSONString
-            ElseIf Me.SavedSettingsDict.Keys.Contains(SavedName) Then
-                If tmpJSONString = Newtonsoft.Json.JsonConvert.SerializeObject(Me.SavedSettingsDict(SavedName)) Then
-                    Me.JSONString = $"SavedSetting:{SavedName}"
-                Else
-                    MsgBox($"The current form does not match Saved settings '{SavedName}' on file.  Please save it before continuing.")
-                    Exit Sub
-                End If
-            Else
-                MsgBox($"Saved settings does not contain '{SavedName}'.  Please save it before continuing.")
-                Exit Sub
-            End If
-
-            Me.DialogResult = DialogResult.OK
-        End If
-
-
-    End Sub
-
-    Private Sub ButtonCancel_Click(sender As Object, e As EventArgs) Handles ButtonCancel.Click
-        Me.DialogResult = DialogResult.Cancel
-    End Sub
-
-    Private Sub ButtonDeleteRow_Click(sender As Object, e As EventArgs) Handles ButtonDeleteRow.Click
-        Dim SelectedRows = GetSelectedRows()
-        Dim tmpUCList As New List(Of UCEditVariables)
-
-        If SelectedRows.Count = 0 Then
-            MsgBox("No row is selected.  Select one by enabling its checkbox.")
-        Else
-
-            MultiselectAnchorIdx = -1
-
-            For i = 0 To UCList.Count - 1
-                If Not SelectedRows.Contains(i) Then
-                    tmpUCList.Add(UCList(i))
-                End If
-            Next
-
-            UCList = tmpUCList
-
-            UpdateForm()
-        End If
-
-    End Sub
 
     Private Sub ButtonUp_Click(sender As Object, e As EventArgs) Handles ButtonUp.Click
         MoveRow("up")
@@ -499,61 +374,143 @@ Public Class FormVariableInputEditor
         MoveRow("down")
     End Sub
 
+    Private Sub ButtonDeleteRow_Click(sender As Object, e As EventArgs) Handles ButtonDeleteRow.Click
+
+        Dim Count = Me.DGVOperations.SelectedRows.Count
+
+        If Count = 0 Then
+            MsgBox("No row is selected.  Click one or more row headers (first cell of the row) to select.", vbOKOnly)
+        Else
+            For i = Count - 1 To 0 Step -1
+                Dim Row As DataGridViewRow = DGVOperations.SelectedRows(i)
+                If Not Row.IsNewRow Then
+                    DGVOperations.Rows.Remove(Row)
+                End If
+            Next
+        End If
+
+    End Sub
+
+
+    Private Sub DGVOperations_CellMouseUp(sender As Object, e As DataGridViewCellMouseEventArgs) Handles DGVOperations.CellMouseUp
+        If e.Button = MouseButtons.Right AndAlso e.RowIndex >= 0 AndAlso e.ColumnIndex = 1 Then
+
+            DGVOperations.ClearSelection()
+            DGVOperations.EndEdit()
+            DGVOperations.CurrentCell = DGVOperations.Rows(e.RowIndex).Cells(e.ColumnIndex)
+
+            ContextMenuStrip1.Show(Cursor.Position)
+        End If
+    End Sub
+
+    Private Sub DGVOperations_EditingControlShowing(sender As Object, e As DataGridViewEditingControlShowingEventArgs) Handles DGVOperations.EditingControlShowing
+        e.Control.ContextMenuStrip = Nothing
+        If TypeOf e.Control Is TextBox AndAlso DGVOperations.CurrentCell.ColumnIndex = 1 Then
+            e.Control.ContextMenuStrip = ContextMenuStrip1
+        End If
+    End Sub
+
+    Private Sub InsertPropertyToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles InsertPropertyToolStripMenuItem.Click
+
+        Dim CurrentContents = GetCurrentCellText()
+
+        Dim FPP As New FormPropertyPicker("Housekeeper")
+        FPP.PropertiesData = Me.PropertiesData
+
+        FPP.ShowDialog()
+
+        If FPP.DialogResult = DialogResult.OK Then
+            Me.PropertiesData = FPP.PropertiesData
+            Form_Main.PropertiesData = FPP.PropertiesData
+
+            SetCurrentCellText($"{CurrentContents}{FPP.PropertyString}")
+
+        End If
+
+        'DGVOperations.CurrentCell.Selected = False
+    End Sub
+
+    'Private Sub InsertExpressionToolStripMenuItem_Click(sender As Object, e As EventArgs)
+
+    '    Dim FES As New FormExpressionSelector
+
+    '    Dim Result As DialogResult = FES.ShowDialog
+
+    '    If Result = DialogResult.OK Then
+    '        Form_Main.ExpressionEditorLanguage = FES.SavedExpresssionLanguage
+
+    '        SetCurrentCellText(FES.OutputText)
+    '    End If
+
+    'End Sub
+
+    'Private Sub EditExpressionToolStripMenuItem_Click(sender As Object, e As EventArgs)
+
+    '    Dim FEE As New FormExpressionEditor
+
+    '    Select Case Form_Main.ExpressionEditorLanguage
+    '        Case "VB"
+    '            FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.VB
+    '        Case "NCalc"
+    '            FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.SQL
+    '        Case Else
+    '            FEE.TextEditorFormula.Language = FastColoredTextBoxNS.Language.VB
+    '    End Select
+
+    '    FEE.InputText = GetCurrentCellText()
+
+    '    Dim Result As DialogResult = FEE.ShowDialog()
+
+    '    Me.PropertiesData = Form_Main.PropertiesData
+
+    '    If Result = DialogResult.OK Then
+
+    '        If Not FEE.OutputText = "" Then
+    '            Select Case FEE.TextEditorFormula.Language
+    '                Case FastColoredTextBoxNS.Language.VB
+    '                    Form_Main.ExpressionEditorLanguage = "VB"
+    '                Case FastColoredTextBoxNS.Language.SQL
+    '                    Form_Main.ExpressionEditorLanguage = "NCalc"
+    '            End Select
+
+    '            SetCurrentCellText(FEE.OutputText)
+    '        End If
+    '    End If
+
+    'End Sub
+
+
+    Private Function GetCurrentCellText() As String
+        DGVOperations.BeginEdit(False)
+        Return DGVOperations.EditingControl.Text
+    End Function
+
+    Private Sub SetCurrentCellText(NewText As String)
+        DGVOperations.BeginEdit(False)
+        DGVOperations.EditingControl.Text = NewText
+        DGVOperations.EndEdit()
+    End Sub
+
+
     Private Sub ButtonHelp_Click(sender As Object, e As EventArgs) Handles ButtonHelp.Click, ButtonHelp2.Click
         System.Diagnostics.Process.Start(Me.HelpURL)
     End Sub
 
-    Private Sub ButtonSaveSetting_Click(sender As Object, e As EventArgs) Handles ButtonSaveSetting.Click
-        Dim Name As String = ComboBoxSavedSettings.Text
-        Dim Proceed As Boolean = True
+    Private Sub DGVOperations_CellContentClick(sender As Object, e As DataGridViewCellEventArgs) Handles DGVOperations.CellContentClick
+        If Not (e.RowIndex >= 0 AndAlso e.ColumnIndex = 5) Then Exit Sub
 
-        If Name = "" Then
-            Proceed = False
-            MsgBox("Enter a name for these settings", vbOKOnly)
-        End If
+        Dim Cell = DGVOperations.Rows(e.RowIndex).Cells(e.ColumnIndex)
 
-        If Proceed And ComboBoxSavedSettings.Items.Contains(Name) Then
-            Dim Result = MsgBox($"Name '{Name}' already exists.  Do you want to replace it?", vbYesNo)
-            If Result = vbNo Then
-                Proceed = False
+        If TypeOf Cell Is DataGridViewCheckBoxCell AndAlso CBool(Cell.EditedFormattedValue) Then
+            Dim Source = DGVOperations.Rows(e.RowIndex).Cells(VariableNameCol.Name)
+            Dim Destination = DGVOperations.Rows(e.RowIndex).Cells(ExposeNameCol.Name)
+
+            Dim s As String = CStr(Destination.Value)
+            If s Is Nothing Then s = ""
+            If s.Trim = "" Then
+                Destination.Value = Source.Value
             End If
         End If
-
-        If Proceed Then
-            Dim JSONDict As Dictionary(Of String, Dictionary(Of String, String))
-            JSONDict = CreateJSONDict()
-
-            SavedSettingsDict(Name) = JSONDict
-
-            If Not ComboBoxSavedSettings.Items.Contains(Name) Then
-                ComboBoxSavedSettings.Items.Add(Name)
-            End If
-
-        End If
-
     End Sub
-
-    Private Sub ComboBoxSavedSettings_Click(sender As Object, e As EventArgs) Handles ComboBoxSavedSettings.SelectedIndexChanged
-        Dim Name As String = ComboBoxSavedSettings.Text
-        If SavedSettingsDict.Keys.Contains(Name) Then
-
-            PopulateUCList(SavedSettingsDict(Name))
-
-            UpdateForm()
-
-        End If
-
-    End Sub
-
-    Private Sub ButtonDeleteSetting_Click(sender As Object, e As EventArgs) Handles ButtonDeleteSetting.Click
-        Dim Name As String = ComboBoxSavedSettings.Text
-        If SavedSettingsDict.Keys.Contains(Name) Then
-            SavedSettingsDict.Remove(Name)
-        End If
-        ComboBoxSavedSettings.Items.Remove(Name)
-        ComboBoxSavedSettings.Text = ""
-
-    End Sub
-
 
 End Class

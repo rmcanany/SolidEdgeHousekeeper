@@ -1149,9 +1149,9 @@ The information is entered on the Input Editor. Access the form using the `Edit`
 
 ![Variable_Editor](My%20Project/media/variable_input_editor.png)
 
-The Variable name is required.  There are restrictions on the name.  It cannot start with a number.  It can only contain letters and numbers and the underscore `_` character.
+The Variable name is required.  Rows without one are ignored.
 
-If a variable on the list is not in the file, it can optionally be added.  Set the behavior on the Options panel. 
+If a variable on the list is not in the file, it can optionally be added.  Enable the `Add any variable` option to do so. There are restrictions on the name.  It cannot start with a number.  It can only contain letters and numbers and the underscore `_` character.
 
 The number/formula is not required if only renaming or exposing an existing variable, otherwise it is.  If a formula references a variable not in the file, the program will report an error.
 
@@ -1159,11 +1159,11 @@ You can use a file property in the formula.  Right-click the formula text box an
 
 The unit type is ignored for existing variables.  It is only used when adding a variable not already in the file.  In that case, if a unit type is not specified, the default `distance` is assumed.  
 
-If renaming a variable, the new name has the same limitations as above. 
+If renaming a variable, the new name has the same restrictions noted above. 
 
 If exposing a variable, the Expose name defaults to the variable name. You can optionally change it.  The Expose name does not have restrictions like the variable name. 
 
-The properties are processed in the order in the table. To change the order, select one or more rows and, on the toolbar `Row Tools` group, click the `Up` or `Down` arrow. The `Delete` button removes the selected rows. The list supports multi-select.  Use `CTRL-click` to select individual rows, `Shift-click` to select a range.
+The variables are processed in the order in the table. To change the order, select one or more rows and, on the toolbar `Row Tools` group, click the `Up` or `Down` arrow. The `Delete` button removes the selected rows. The list supports multi-select.  Use `CTRL-click` to select individual rows, `Shift-click` to select a range.
 
 You can save a setup for future use. In the toolbar `Saved Settings` group, enter the name and click `Save`. To retrieve a setting, click the down arrow and select it. To remove a setting, select it and click `Delete`. 
 
