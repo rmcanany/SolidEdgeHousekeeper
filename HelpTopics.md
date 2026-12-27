@@ -632,7 +632,7 @@ To add a task, select one from `AVAILABLE TASKS` and click `Add`.  You can have 
 
 Each task must have a unique name.  Rename one by double-clicking it in the list.  You can rename all of them, for example in your own language, if desired.
 
-The tasks are color-coded.  To change the color, select one or more of them, right-click, then select `Change color`.  I'm not kidding that the task(s) must be selected *before* right-clicking.  Otherwise for some reason the one at the top of the list gets modified.  Anyway, you can change hue, saturation and brightness.  A preview of the color is provided on the dialog.
+The tasks are color-coded. To change the color, right-click a task and select `Change color`. To change several at once, select them first, then right-click one of them. You can change hue, saturation and brightness. A preview of the color is provided on the dialog.
 
 To save the changes, click `OK`, `Cancel` otherwise.  To start over with the task list, delete the file `task_list.json` in Housekeeper's Preferences directory.  Note, in doing so you will also lose any customizations, such as duplicated tasks, colors, etc.
 
@@ -1001,7 +1001,7 @@ Known blocks are available in combo boxes on each list. To populate them, click 
 
 Note the program needs to start Solid Edge to do the update. Unless you enable the `Read blocks without SE` option, that is. In that case it uses the much faster Structured Storage functionality. 
 
-There are a couple of things to note about working with the block lists. First, you may find yourself clicking a drop down twice to choose an item. These combo boxes are picky -- you have to click the down arrow, not the text field, to open the drop down on the first click. Second, to remove a row's contents, select the `Row Header` (the gray box left of the text) and hit `Delete`. To clear the entire list, select the top-most `Row Header` and do the same.  
+To remove a row, select the `Row Header` (the gray box left of the text) and hit `Delete`. To clear the entire list, select the top-most `Row Header` and do the same.  
 
 This command has several options.  They are described next.  
 - `Replace Blocks` `Overwrite existing with replacement`: This is confusing; the point of the command is to overwrite blocks, right? There is an ambiguity, however. Say you want to replace `Block1` in the file with `Block2` in the library. It's clear what will happen to `Block1`.  But what if there is already a `Block2` in the file? This option tells the program how to proceed in that case. 
@@ -1296,7 +1296,7 @@ Checks linked files.
 
 `Missing links` are files not found on disk.  `Misplaced links` are files not contained in the search directories.  Only links directly contained in the file are checked.  Links to links are not.
 
-To add a directory to the `Missing links` search, right-click in the `Search directories table` and select `Add directory`.  You have to have at least one.  
+To add a directory to the `Misplaced links` search, right-click in the `Search directories table` and select `Add directory`.  You have to have at least one.  
 
 There are cases when a directory may need to change based on the file being processed.  In that case, you can use one or more `expressions`.  (See the `Edit properties` help topic for details on their use).  The following example shows how to use VB to specify the parent directory of the file being processed.  
 
@@ -1306,11 +1306,7 @@ Dim DirectoryName as string = IO.Path.GetDirectoryName(FullName)
 Return DirectoryName
 ```
 
-There are a couple of things to know about working with the table.  
-
-First, if you click a cell, followed by a right-click, it brings up the wrong shortcut.  The cell has to be unselected to work properly.  You can click any other control on the form to clear the selection.  Then go back to the cell and right-click first.  
-
-Second, to remove a row's contents, use the shortcut's `Delete` command.  If you instead select the `Row Header` (the gray box left of the text) and hit the `Delete` button, the table is updated, but not the underlying list.  There must be a way to fix that, but it is not currently in the program.  
+To remove a directory, right-click it and select `Delete`.  You can also select the `Row Header` (the gray box left of the text) and press the `Delete` key.  Use `CTRL-click` or `Shift-click` on the row headers to select more than one.
 
 </details>
 

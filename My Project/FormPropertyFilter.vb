@@ -794,6 +794,14 @@ Public Class FormPropertyFilter
     End Sub
 
 
+    Private Sub DGVOperations_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles DGVOperations.CellClick
+        ' Open the list on the first click
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Exit Sub
+
+        Dim ComboBox As ComboBox = TryCast(DGVOperations.EditingControl, ComboBox)
+        If ComboBox IsNot Nothing Then ComboBox.DroppedDown = True
+    End Sub
+
     Private Sub DGVOperations_CellMouseUp(sender As Object, e As DataGridViewCellMouseEventArgs) Handles DGVOperations.CellMouseUp
         If e.Button = MouseButtons.Right AndAlso e.RowIndex >= 0 AndAlso e.ColumnIndex = 3 Then
 

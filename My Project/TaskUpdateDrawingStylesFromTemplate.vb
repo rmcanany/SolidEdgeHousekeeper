@@ -971,6 +971,7 @@ Public Class TaskUpdateDrawingStylesFromTemplate
         tmpTLPOptions.SetColumnSpan(DataGridView, 2)
         For i = 0 To ColumnHeaders.Count - 1
             DataGridView.Columns(i).AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+            DataGridView.Columns(i).SortMode = DataGridViewColumnSortMode.NotSortable
         Next
         DataGridView.Height = (DataGridView.Rows(0).Height + 1) * (DataGridView.Rows.Count + 2)
         DataGridView.ReadOnly = True
@@ -1108,27 +1109,29 @@ Public Class TaskUpdateDrawingStylesFromTemplate
 
     End Sub
 
+
     Private Sub EditRow(sender As Object, e As EventArgs)
 
         If DGVRow < 0 Then Exit Sub
 
+        Dim IsNewRow As Boolean = DGVRow >= Me.DraftTemplateCriteria.Count
+
         Dim FEDTC As New FormEditDraftTemplateCriterion
-
-        If Not Me.DraftTemplateCriteria.Count >= DGVRow + 1 Then  ' Need to add a row to Me.DraftTemplateCriteria
-            Dim tmpDraftTemplateCriteria As List(Of List(Of String)) = Me.DraftTemplateCriteria
-            tmpDraftTemplateCriteria.Add({"", "", ""}.ToList)
-            Me.DraftTemplateCriteria = tmpDraftTemplateCriteria
-        End If
-        FEDTC.DraftTemplateCriterion = Me.DraftTemplateCriteria(Me.DGVRow)
-
-        Dim Result As DialogResult = FEDTC.ShowDialog()
-
-        If Result = DialogResult.OK Then
-            Dim tmpDraftTemplateCriteria As List(Of List(Of String)) = Me.DraftTemplateCriteria
-            tmpDraftTemplateCriteria(Me.DGVRow) = FEDTC.DraftTemplateCriterion
-            Me.DraftTemplateCriteria = tmpDraftTemplateCriteria
+        If IsNewRow Then
+            FEDTC.DraftTemplateCriterion = {"", "", ""}.ToList
+        Else
+            FEDTC.DraftTemplateCriterion = Me.DraftTemplateCriteria(DGVRow).ToList  ' A copy
         End If
 
+        If FEDTC.ShowDialog() <> DialogResult.OK Then Exit Sub
+
+        If IsNewRow Then
+            Me.DraftTemplateCriteria.Add(FEDTC.DraftTemplateCriterion)
+        Else
+            Me.DraftTemplateCriteria(DGVRow) = FEDTC.DraftTemplateCriterion
+        End If
+
+        UpdateDGV()
     End Sub
 
     Private Sub MoveRowUp(sender As Object, e As EventArgs)
@@ -1147,46 +1150,26 @@ Public Class TaskUpdateDrawingStylesFromTemplate
         ' 3 D
         ' 4 (NewRow)
 
-        If DGVRow < 0 Or DGVRow > Me.DraftTemplateCriteria.Count - 1 Then Exit Sub
+        Dim NewIdx As Integer = If(Direction = "Up", DGVRow - 1, DGVRow + 1)
+        Dim LastIdx As Integer = Me.DraftTemplateCriteria.Count - 1
 
-        Dim tmpDraftTemplateCriteria As New List(Of List(Of String))
+        If DGVRow < 0 OrElse DGVRow > LastIdx Then Exit Sub  ' Header or blank row
+        If NewIdx < 0 OrElse NewIdx > LastIdx Then Exit Sub  ' Already at the top or bottom
 
-        If Direction = "Up" Then
-            If DGVRow = 0 Then Exit Sub
-            For i = 0 To Me.DraftTemplateCriteria.Count - 1
-                If i = DGVRow - 1 Then
-                    tmpDraftTemplateCriteria.Add(Me.DraftTemplateCriteria(i + 1))
-                ElseIf i = DGVRow Then
-                    tmpDraftTemplateCriteria.Add(Me.DraftTemplateCriteria(i - 1))
-                Else
-                    tmpDraftTemplateCriteria.Add(Me.DraftTemplateCriteria(i))
-                End If
-            Next
-        Else
-            If DGVRow >= Me.DraftTemplateCriteria.Count - 1 Then Exit Sub  ' Accounts for NewRow in DataGridView
-            For i = 0 To Me.DraftTemplateCriteria.Count - 1
-                If i = DGVRow Then
-                    tmpDraftTemplateCriteria.Add(Me.DraftTemplateCriteria(i + 1))
-                ElseIf i = DGVRow + 1 Then
-                    tmpDraftTemplateCriteria.Add(Me.DraftTemplateCriteria(i - 1))
-                Else
-                    tmpDraftTemplateCriteria.Add(Me.DraftTemplateCriteria(i))
-                End If
-            Next
+        Dim Criterion As List(Of String) = Me.DraftTemplateCriteria(DGVRow)
+        Me.DraftTemplateCriteria.RemoveAt(DGVRow)
+        Me.DraftTemplateCriteria.Insert(NewIdx, Criterion)
 
-        End If
-
-        Me.DraftTemplateCriteria = tmpDraftTemplateCriteria
-
+        UpdateDGV()
     End Sub
 
     Private Sub DeleteRow(sender As Object, e As EventArgs)
 
         If DGVRow < 0 Or DGVRow > Me.DraftTemplateCriteria.Count - 1 Then Exit Sub
 
-        Dim tmpDraftTemplateCriteria As List(Of List(Of String)) = Me.DraftTemplateCriteria
-        tmpDraftTemplateCriteria.RemoveAt(DGVRow)
-        Me.DraftTemplateCriteria = tmpDraftTemplateCriteria
+        Me.DraftTemplateCriteria.RemoveAt(DGVRow)
+
+        UpdateDGV()
 
     End Sub
 

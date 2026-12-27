@@ -366,6 +366,7 @@ Public Class TaskCheckLinks
         FormatTLPOptions(tmpTLPOptions, "TLPOptions", 3)
 
         Me.ContextMenuTest = New ContextMenu
+        AddHandler Me.ContextMenuTest.Popup, AddressOf ContextMenuTest_Popup
         Me.ContextMenuTest.MenuItems.Add("Add directory", New EventHandler(AddressOf AddDirectory))
         Me.ContextMenuTest.MenuItems.Add("Insert expression", New EventHandler(AddressOf InsertExpression))
         Me.ContextMenuTest.MenuItems.Add("Edit expression", New EventHandler(AddressOf EditExpression))
@@ -395,12 +396,13 @@ Public Class TaskCheckLinks
         ColumnHeaders = {"Search directories"}.ToList
         ColumnType = "Textbox"
         DataGridView = FormatOptionsDataGridView(ControlNames.SearchDirectoriesDGV.ToString, ColumnHeaders, ColumnType, Me.SearchDirectories)
-        'DataGridView.ContextMenuStrip = Me.TaskControl.ContextMenuStripTaskCheckLinks
         DataGridView.Margin = New Padding(Me.ControlIndent, 0, 0, 0)
         AddHandler DataGridView.CellClick, AddressOf DataGridViewOptions_CellClick
-        'AddHandler DataGridView.Leave, AddressOf DataGridViewOptions_Leave
         AddHandler DataGridView.DataError, AddressOf DataGridViewOptions_DataError
         AddHandler DataGridView.MouseClick, AddressOf DataGridViewOptions_MouseClick
+        AddHandler DataGridView.EditingControlShowing, AddressOf DataGridViewOptions_EditingControlShowing
+        AddHandler DataGridView.UserDeletedRow, AddressOf DataGridViewOptions_Changed
+        AddHandler DataGridView.Leave, AddressOf DataGridViewOptions_Changed
         tmpTLPOptions.Controls.Add(DataGridView, 0, RowIndex)
         tmpTLPOptions.SetColumnSpan(DataGridView, 2)
         For i = 0 To ColumnHeaders.Count - 1
@@ -587,6 +589,7 @@ Public Class TaskCheckLinks
         UpdateDGVSize(DataGridView)
 
     End Sub
+
     Public Sub UpdateSearchDirectoriesDGV()
 
         Dim DataGridView As DataGridView = CType(ControlsDict(ControlNames.SearchDirectoriesDGV.ToString), DataGridView)
@@ -633,52 +636,6 @@ Public Class TaskCheckLinks
 
     End Sub
 
-    'Public Sub DataGridViewOptions_Leave(sender As System.Object, e As System.EventArgs)
-
-    '    Dim DataGridView = CType(sender, DataGridView)
-
-    '    DataGridView.CommitEdit(DataGridViewDataErrorContexts.LeaveControl)
-    '    DataGridView.EndEdit()
-
-    '    Select Case DataGridView.Name
-
-    '        Case ControlNames.SearchDirectoriesDGV.ToString
-    '            Dim tmpSearchDirectoriesList As New List(Of String)
-
-    '            ' ###### Remove blank rows ######
-
-    '            For RowIdx = DataGridView.Rows.Count - 1 To 0 Step -1
-    '                If DataGridView.Rows(RowIdx).IsNewRow Then Continue For
-
-    '                Dim SearchDirectory As String = ""
-    '                Try
-    '                    SearchDirectory = CStr(DataGridView.Rows(RowIdx).Cells(0).Value).Trim
-    '                Catch ex As Exception
-    '                    SearchDirectory = ""
-    '                End Try
-
-    '                If SearchDirectory = "" Then
-    '                    DataGridView.Rows.RemoveAt(RowIdx)
-    '                End If
-    '            Next
-
-    '            ' ###### Update Me.SearchDirectoriesList ######
-    '            For RowIdx = 0 To DataGridView.Rows.Count - 1
-    '                If DataGridView.Rows(RowIdx).IsNewRow Then Continue For
-
-    '                tmpSearchDirectoriesList.Add(CStr(DataGridView.Rows(RowIdx).Cells(0).Value).Trim)
-    '            Next
-
-    '            Me.SearchDirectories = tmpSearchDirectoriesList
-
-    '            UpdateDGVSize(DataGridView)
-
-    '        Case Else
-    '            MsgBox($"{Me.Name} Name '{Name}' not recognized")
-    '    End Select
-
-    'End Sub
-
     Private Sub DataGridViewOptions_DataError(sender As Object, e As DataGridViewDataErrorEventArgs)
 
     End Sub
@@ -701,6 +658,24 @@ Public Class TaskCheckLinks
         End If
 
     End Sub
+
+    Private Sub DataGridViewOptions_EditingControlShowing(sender As Object, e As DataGridViewEditingControlShowingEventArgs)
+        If TypeOf e.Control Is TextBox Then e.Control.ContextMenu = ContextMenuTest
+    End Sub
+
+    Private Sub DataGridViewOptions_Changed(sender As Object, e As EventArgs)
+        ' Waits until the grid is finished, because the update rebuilds the rows.
+        CType(sender, DataGridView).BeginInvoke(New Action(AddressOf UpdateSearchDirectoriesDGV))
+    End Sub
+
+    Private Sub ContextMenuTest_Popup(sender As Object, e As EventArgs)
+        ' When a cell is being edited, the menu opens from its text box, not the grid.
+        If TypeOf Me.ContextMenuTest.SourceControl Is TextBox Then
+            Dim DGV As DataGridView = CType(ControlsDict(ControlNames.SearchDirectoriesDGV.ToString), DataGridView)
+            Me.DGVRow = DGV.CurrentCell.RowIndex
+        End If
+    End Sub
+
 
     Public Sub CheckBoxOptions_Check_Changed(sender As System.Object, e As System.EventArgs)
         Dim Checkbox = CType(sender, CheckBox)
@@ -732,7 +707,6 @@ Public Class TaskCheckLinks
 
     End Sub
 
-
     Private Function GetHelpText() As String
         Dim HelpString As String
         HelpString = "Checks linked files.  "
@@ -744,7 +718,7 @@ Public Class TaskCheckLinks
         HelpString += "Only links directly contained in the file are checked.  "
         HelpString += "Links to links are not."
 
-        HelpString += vbCrLf + vbCrLf + "To add a directory to the `Missing links` search, "
+        HelpString += vbCrLf + vbCrLf + "To add a directory to the `Misplaced links` search, "
         HelpString += "right-click in the `Search directories table` and select `Add directory`.  "
         HelpString += "You have to have at least one.  "
 
@@ -759,17 +733,10 @@ Public Class TaskCheckLinks
         HelpString += $"Return DirectoryName{vbCrLf}"
         HelpString += "```"
 
-        HelpString += vbCrLf + vbCrLf + "There are a couple of things to know about working with the table.  "
-
-        HelpString += vbCrLf + vbCrLf + "First, if you click a cell, followed by a right-click, it brings up the wrong shortcut.  "
-        HelpString += "The cell has to be unselected to work properly.  "
-        HelpString += "You can click any other control on the form to clear the selection.  "
-        HelpString += "Then go back to the cell and right-click first.  "
-
-        HelpString += vbCrLf + vbCrLf + "Second, to remove a row's contents, use the shortcut's `Delete` command.  "
-        HelpString += "If you instead select the `Row Header` (the gray box left of the text) and hit the `Delete` button, "
-        HelpString += "the table is updated, but not the underlying list.  "
-        HelpString += "There must be a way to fix that, but it is not currently in the program.  "
+        HelpString += vbCrLf + vbCrLf + "To remove a directory, right-click it and select `Delete`.  "
+        HelpString += "You can also select the `Row Header` (the gray box left of the text) "
+        HelpString += "and press the `Delete` key.  "
+        HelpString += "Use `CTRL-click` or `Shift-click` on the row headers to select more than one."
 
         Return HelpString
     End Function

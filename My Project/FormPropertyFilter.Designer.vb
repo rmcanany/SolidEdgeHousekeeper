@@ -379,6 +379,7 @@ Partial Class FormPropertyFilter
         Me.VariableName.HeaderText = "V*"
         Me.VariableName.Name = "VariableName"
         Me.VariableName.ReadOnly = True
+        Me.VariableName.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
         Me.VariableName.Width = 40
         '
         'PropSetNamePair
@@ -402,6 +403,7 @@ Partial Class FormPropertyFilter
         Me.Value.FillWeight = 60.0!
         Me.Value.HeaderText = "Value"
         Me.Value.Name = "Value"
+        Me.Value.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
         '
         'FormPropertyFilter
         '

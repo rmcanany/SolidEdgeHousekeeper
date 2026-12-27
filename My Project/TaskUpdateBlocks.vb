@@ -1467,6 +1467,12 @@ Public Class TaskUpdateBlocks
             tmpDataGridView.BeginEdit(False)
         End If
 
+        ' Open the list on the first click
+        If e.RowIndex >= 0 AndAlso e.ColumnIndex >= 0 Then
+            Dim ComboBox As ComboBox = TryCast(tmpDataGridView.EditingControl, ComboBox)
+            If ComboBox IsNot Nothing Then ComboBox.DroppedDown = True
+        End If
+
     End Sub
 
 
@@ -1676,11 +1682,7 @@ Public Class TaskUpdateBlocks
         HelpString += "Unless you enable the `Read blocks without SE` option, that is. "
         HelpString += "In that case it uses the much faster Structured Storage functionality. "
 
-        HelpString += vbCrLf + vbCrLf + "There are a couple of things to note about working with the block lists. "
-        HelpString += "First, you may find yourself clicking a drop down twice to choose an item. "
-        HelpString += "These combo boxes are picky -- you have to click the down arrow, "
-        HelpString += "not the text field, to open the drop down on the first click. "
-        HelpString += "Second, to remove a row's contents, "
+        HelpString += vbCrLf + vbCrLf + "To remove a row, "
         HelpString += "select the `Row Header` (the gray box left of the text) and hit `Delete`. "
         HelpString += "To clear the entire list, select the top-most `Row Header` and do the same.  "
 

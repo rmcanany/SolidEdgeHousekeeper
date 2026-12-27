@@ -37,6 +37,7 @@ Public Class FormEditTaskList
                     Dim Col As New DataGridViewTextBoxColumn
                     Col.Name = ColumnName
                     Col.HeaderText = "AVAILABLE TASKS"
+                    Col.SortMode = DataGridViewColumnSortMode.NotSortable
 
                     DataGridViewSource.Columns.Add(Col)
 
@@ -44,6 +45,7 @@ Public Class FormEditTaskList
                     Dim Col2 As New DataGridViewTextBoxColumn
                     Col2.Name = ColumnName
                     Col2.HeaderText = "TASK LIST"
+                    Col2.SortMode = DataGridViewColumnSortMode.NotSortable
 
                     DataGridViewTarget.Columns.Add(Col2)
 
@@ -411,10 +413,17 @@ Public Class FormEditTaskList
 
         Me.DGVRow = DataGridViewTarget.HitTest(e.X, e.Y).RowIndex
 
+        If Me.DGVRow < 0 Then Exit Sub
+
         If e.Button = MouseButtons.Right Then
-            If Me.DGVRow >= 0 Then
-                Me.ContextMenuStrip1.Show(DataGridViewTarget, New Point(e.X, e.Y))
+            Dim Row As DataGridViewRow = DataGridViewTarget.Rows(Me.DGVRow)
+
+            If Not Row.Selected Then
+                DataGridViewTarget.ClearSelection()
+                Row.Selected = True
             End If
+
+            Me.ContextMenuStrip1.Show(DataGridViewTarget, New Point(e.X, e.Y))
         End If
 
     End Sub

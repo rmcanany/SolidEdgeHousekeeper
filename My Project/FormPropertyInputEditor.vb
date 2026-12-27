@@ -10,11 +10,11 @@ Public Class FormPropertyInputEditor
         Get
             ' Read from the DataGridView
 
-            DGVSearches.EndEdit()
+            DGVOperations.EndEdit()
 
             Dim tmpOperationsList As New EditPropertyOperations
 
-            For Each Row As DataGridViewRow In DGVSearches.Rows
+            For Each Row As DataGridViewRow In DGVOperations.Rows
                 If Not Row.IsNewRow Then
 
                     Dim Result = Me.PropertiesData.SplitPropSetNamePair(DGVCellToString(Row.Cells("PropSetNamePair").Value))
@@ -41,11 +41,11 @@ Public Class FormPropertyInputEditor
 
             If Me.IsHandleCreated Then
 
-                DGVSearches.EndEdit()
+                DGVOperations.EndEdit()
 
-                DGVSearches.Rows.Clear()
+                DGVOperations.Rows.Clear()
 
-                Dim PropCol As DataGridViewComboBoxColumn = CType(DGVSearches.Columns("PropSetNamePair"), DataGridViewComboBoxColumn)
+                Dim PropCol As DataGridViewComboBoxColumn = CType(DGVOperations.Columns("PropSetNamePair"), DataGridViewComboBoxColumn)
                 PropCol.Items.Clear()
 
                 PropCol.Items.Add("")
@@ -72,7 +72,7 @@ Public Class FormPropertyInputEditor
 
                         If Not PropCol.Items.Contains(tmpPropSetNamePair) Then PropCol.Items.Add(tmpPropSetNamePair)
 
-                        DGVSearches.Rows.Add(tmpPropSetNamePair, FindSearch, FindString, ReplaceSearch, ReplaceString)
+                        DGVOperations.Rows.Add(tmpPropSetNamePair, FindSearch, FindString, ReplaceSearch, ReplaceString)
                     Next
 
                 End If
@@ -214,11 +214,11 @@ Public Class FormPropertyInputEditor
         End If
         If Direction.ToLower = "up" And SelectedRows.Contains(0) Then Exit Sub
         If Direction.ToLower = "down" Then
-            If SelectedRows.Contains(Me.DGVSearches.Rows.Count - 2) Then Exit Sub
+            If SelectedRows.Contains(Me.DGVOperations.Rows.Count - 2) Then Exit Sub
         End If
 
         Dim tmpRowList As New List(Of DataGridViewRow)
-        For Each Row As DataGridViewRow In Me.DGVSearches.Rows
+        For Each Row As DataGridViewRow In Me.DGVOperations.Rows
             If Not Row.IsNewRow Then tmpRowList.Add(Row)
         Next
 
@@ -249,10 +249,10 @@ Public Class FormPropertyInputEditor
             WasSelected.Add(Row.Selected)
         Next
 
-        Me.DGVSearches.Rows.Clear()
+        Me.DGVOperations.Rows.Clear()
         For i = 0 To tmpRowList.Count - 1
             Dim Row As DataGridViewRow = tmpRowList(i)
-            DGVSearches.Rows.Add(Row)
+            DGVOperations.Rows.Add(Row)
             Row.Selected = WasSelected(i)
         Next
 
@@ -262,7 +262,7 @@ Public Class FormPropertyInputEditor
         Dim SelectedRows As New List(Of Integer)
 
         Dim i = 0
-        For Each Row As DataGridViewRow In Me.DGVSearches.Rows
+        For Each Row As DataGridViewRow In Me.DGVOperations.Rows
             If Not Row.IsNewRow Then
                 If Row.Selected Then
                     If Row.Selected Then SelectedRows.Add(i)
@@ -437,15 +437,15 @@ Public Class FormPropertyInputEditor
 
     Private Sub ToolStripButtonDeleteRow_Click(sender As Object, e As EventArgs) Handles ToolStripButtonDeleteRow.Click
 
-        Dim Count = Me.DGVSearches.SelectedRows.Count
+        Dim Count = Me.DGVOperations.SelectedRows.Count
 
         If Count = 0 Then
             MsgBox("No row is selected.  Click one or more row headers (first cell of the row) to select.", vbOKOnly)
         Else
             For i = Count - 1 To 0 Step -1
-                Dim Row As DataGridViewRow = DGVSearches.SelectedRows(i)
+                Dim Row As DataGridViewRow = DGVOperations.SelectedRows(i)
                 If Not Row.IsNewRow Then
-                    DGVSearches.Rows.Remove(Row)
+                    DGVOperations.Rows.Remove(Row)
                 End If
             Next
         End If
@@ -458,18 +458,26 @@ Public Class FormPropertyInputEditor
     End Sub
 
 
-    Private Sub DGVSearches_CellMouseUp(sender As Object, e As DataGridViewCellMouseEventArgs) Handles DGVSearches.CellMouseUp
+    Private Sub DGVOperations_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles DGVOperations.CellClick
+        ' Open the list on the first click
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Exit Sub
+
+        Dim ComboBox As ComboBox = TryCast(DGVOperations.EditingControl, ComboBox)
+        If ComboBox IsNot Nothing Then ComboBox.DroppedDown = True
+    End Sub
+
+    Private Sub DGVOperations_CellMouseUp(sender As Object, e As DataGridViewCellMouseEventArgs) Handles DGVOperations.CellMouseUp
         If e.Button = MouseButtons.Right AndAlso e.RowIndex >= 0 AndAlso (e.ColumnIndex = 2 OrElse e.ColumnIndex = 4) Then
 
-            DGVSearches.ClearSelection()
-            DGVSearches.EndEdit()
-            DGVSearches.CurrentCell = DGVSearches.Rows(e.RowIndex).Cells(e.ColumnIndex)
+            DGVOperations.ClearSelection()
+            DGVOperations.EndEdit()
+            DGVOperations.CurrentCell = DGVOperations.Rows(e.RowIndex).Cells(e.ColumnIndex)
 
             ContextMenuStrip1.Show(Cursor.Position)
         End If
     End Sub
 
-    Private Sub DGVSearches_EditingControlShowing(sender As Object, e As DataGridViewEditingControlShowingEventArgs) Handles DGVSearches.EditingControlShowing
+    Private Sub DGVOperations_EditingControlShowing(sender As Object, e As DataGridViewEditingControlShowingEventArgs) Handles DGVOperations.EditingControlShowing
         If TypeOf e.Control Is TextBox Then e.Control.ContextMenuStrip = ContextMenuStrip1
     End Sub
 
@@ -490,7 +498,7 @@ Public Class FormPropertyInputEditor
 
         End If
 
-        'DGVSearches.CurrentCell.Selected = False
+        'DGVOperations.CurrentCell.Selected = False
     End Sub
 
     Private Sub InsertExpressionToolStripMenuItem_Click(sender As Object, e As EventArgs) Handles InsertExpressionToolStripMenuItem.Click
@@ -543,14 +551,14 @@ Public Class FormPropertyInputEditor
     End Sub
 
     Private Function GetCurrentCellText() As String
-        DGVSearches.BeginEdit(False)
-        Return DGVSearches.EditingControl.Text
+        DGVOperations.BeginEdit(False)
+        Return DGVOperations.EditingControl.Text
     End Function
 
     Private Sub SetCurrentCellText(NewText As String)
-        DGVSearches.BeginEdit(False)
-        DGVSearches.EditingControl.Text = NewText
-        DGVSearches.EndEdit()
+        DGVOperations.BeginEdit(False)
+        DGVOperations.EditingControl.Text = NewText
+        DGVOperations.EndEdit()
     End Sub
 
     Private Sub ToolStripButtonHelp_Click(sender As Object, e As EventArgs) Handles ToolStripButtonHelp.Click, ButtonHelp.Click

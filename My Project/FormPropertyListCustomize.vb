@@ -40,6 +40,7 @@ Public Class FormPropertyListCustomize
                     Dim Col As New DataGridViewTextBoxColumn
                     Col.Name = ColumnName
                     Col.HeaderText = "AVAILABLE PROPERTIES"
+                    Col.SortMode = DataGridViewColumnSortMode.NotSortable
 
                     DataGridViewSource.Columns.Add(Col)
 
@@ -47,6 +48,7 @@ Public Class FormPropertyListCustomize
                     Dim Col2 As New DataGridViewTextBoxColumn
                     Col2.Name = ColumnName
                     Col2.HeaderText = "FAVORITE PROPERTIES"
+                    Col2.SortMode = DataGridViewColumnSortMode.NotSortable
 
                     DataGridViewTarget.Columns.Add(Col2)
 

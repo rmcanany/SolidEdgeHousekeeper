@@ -201,7 +201,6 @@ Partial Class FormEditTaskList
         Me.DataGridViewTarget.AllowUserToDeleteRows = False
         Me.DataGridViewTarget.AllowUserToResizeRows = False
         Me.DataGridViewTarget.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.DataGridViewTarget.ContextMenuStrip = Me.ContextMenuStrip1
         Me.DataGridViewTarget.Dock = System.Windows.Forms.DockStyle.Fill
         Me.DataGridViewTarget.Location = New System.Drawing.Point(340, 3)
         Me.DataGridViewTarget.Margin = New System.Windows.Forms.Padding(4, 3, 4, 3)

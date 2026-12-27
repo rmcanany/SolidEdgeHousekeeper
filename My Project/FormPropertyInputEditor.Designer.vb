@@ -23,7 +23,7 @@ Partial Class FormPropertyInputEditor
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
-        Dim DataGridViewCellStyle2 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
+        Dim DataGridViewCellStyle1 As System.Windows.Forms.DataGridViewCellStyle = New System.Windows.Forms.DataGridViewCellStyle()
         Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(FormPropertyInputEditor))
         Me.ButtonOK = New System.Windows.Forms.Button()
         Me.ButtonCancel = New System.Windows.Forms.Button()
@@ -57,7 +57,7 @@ Partial Class FormPropertyInputEditor
         Me.ButtonHelp = New System.Windows.Forms.Button()
         Me.TableLayoutPanel1 = New System.Windows.Forms.TableLayoutPanel()
         Me.TableLayoutPanel2 = New System.Windows.Forms.TableLayoutPanel()
-        Me.DGVSearches = New System.Windows.Forms.DataGridView()
+        Me.DGVOperations = New System.Windows.Forms.DataGridView()
         Me.PropSetNamePair = New System.Windows.Forms.DataGridViewComboBoxColumn()
         Me.FindSearch = New System.Windows.Forms.DataGridViewComboBoxColumn()
         Me.FindString = New System.Windows.Forms.DataGridViewTextBoxColumn()
@@ -71,7 +71,7 @@ Partial Class FormPropertyInputEditor
         Me.PanelFooter.SuspendLayout()
         Me.TableLayoutPanel1.SuspendLayout()
         Me.TableLayoutPanel2.SuspendLayout()
-        CType(Me.DGVSearches, System.ComponentModel.ISupportInitialize).BeginInit()
+        CType(Me.DGVOperations, System.ComponentModel.ISupportInitialize).BeginInit()
         Me.ContextMenuStrip1.SuspendLayout()
         Me.SuspendLayout()
         '
@@ -344,7 +344,7 @@ Partial Class FormPropertyInputEditor
         Me.TableLayoutPanel1.ColumnStyles.Add(New System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100.0!))
         Me.TableLayoutPanel1.Controls.Add(Me.PanelFooter, 0, 1)
         Me.TableLayoutPanel1.Controls.Add(Me.TableLayoutPanel2, 0, 2)
-        Me.TableLayoutPanel1.Controls.Add(Me.DGVSearches, 0, 0)
+        Me.TableLayoutPanel1.Controls.Add(Me.DGVOperations, 0, 0)
         Me.TableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill
         Me.TableLayoutPanel1.Location = New System.Drawing.Point(0, 25)
         Me.TableLayoutPanel1.Name = "TableLayoutPanel1"
@@ -373,27 +373,27 @@ Partial Class FormPropertyInputEditor
         Me.TableLayoutPanel2.Size = New System.Drawing.Size(753, 34)
         Me.TableLayoutPanel2.TabIndex = 17
         '
-        'DGVSearches
+        'DGVOperations
         '
-        Me.DGVSearches.AllowUserToResizeRows = False
-        DataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
-        DataGridViewCellStyle2.BackColor = System.Drawing.Color.LightSteelBlue
-        DataGridViewCellStyle2.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        DataGridViewCellStyle2.ForeColor = System.Drawing.SystemColors.WindowText
-        DataGridViewCellStyle2.SelectionBackColor = System.Drawing.SystemColors.Highlight
-        DataGridViewCellStyle2.SelectionForeColor = System.Drawing.SystemColors.HighlightText
-        DataGridViewCellStyle2.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
-        Me.DGVSearches.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle2
-        Me.DGVSearches.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.DGVSearches.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.PropSetNamePair, Me.FindSearch, Me.FindString, Me.ReplaceSearch, Me.ReplaceString})
-        Me.DGVSearches.Dock = System.Windows.Forms.DockStyle.Fill
-        Me.DGVSearches.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnEnter
-        Me.DGVSearches.EnableHeadersVisualStyles = False
-        Me.DGVSearches.Location = New System.Drawing.Point(3, 3)
-        Me.DGVSearches.Name = "DGVSearches"
-        Me.DGVSearches.RowHeadersWidth = 30
-        Me.DGVSearches.Size = New System.Drawing.Size(753, 240)
-        Me.DGVSearches.TabIndex = 18
+        Me.DGVOperations.AllowUserToResizeRows = False
+        DataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
+        DataGridViewCellStyle1.BackColor = System.Drawing.Color.LightSteelBlue
+        DataGridViewCellStyle1.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        DataGridViewCellStyle1.ForeColor = System.Drawing.SystemColors.WindowText
+        DataGridViewCellStyle1.SelectionBackColor = System.Drawing.SystemColors.Highlight
+        DataGridViewCellStyle1.SelectionForeColor = System.Drawing.SystemColors.HighlightText
+        DataGridViewCellStyle1.WrapMode = System.Windows.Forms.DataGridViewTriState.[True]
+        Me.DGVOperations.ColumnHeadersDefaultCellStyle = DataGridViewCellStyle1
+        Me.DGVOperations.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
+        Me.DGVOperations.Columns.AddRange(New System.Windows.Forms.DataGridViewColumn() {Me.PropSetNamePair, Me.FindSearch, Me.FindString, Me.ReplaceSearch, Me.ReplaceString})
+        Me.DGVOperations.Dock = System.Windows.Forms.DockStyle.Fill
+        Me.DGVOperations.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnEnter
+        Me.DGVOperations.EnableHeadersVisualStyles = False
+        Me.DGVOperations.Location = New System.Drawing.Point(3, 3)
+        Me.DGVOperations.Name = "DGVOperations"
+        Me.DGVOperations.RowHeadersWidth = 30
+        Me.DGVOperations.Size = New System.Drawing.Size(753, 240)
+        Me.DGVOperations.TabIndex = 18
         '
         'PropSetNamePair
         '
@@ -477,7 +477,7 @@ Partial Class FormPropertyInputEditor
         Me.PanelFooter.PerformLayout()
         Me.TableLayoutPanel1.ResumeLayout(False)
         Me.TableLayoutPanel2.ResumeLayout(False)
-        CType(Me.DGVSearches, System.ComponentModel.ISupportInitialize).EndInit()
+        CType(Me.DGVOperations, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ContextMenuStrip1.ResumeLayout(False)
         Me.ResumeLayout(False)
         Me.PerformLayout()
@@ -515,7 +515,7 @@ Partial Class FormPropertyInputEditor
     Friend WithEvents ButtonHelp As Button
     Friend WithEvents TableLayoutPanel1 As TableLayoutPanel
     Friend WithEvents TableLayoutPanel2 As TableLayoutPanel
-    Friend WithEvents DGVSearches As DataGridView
+    Friend WithEvents DGVOperations As DataGridView
     Friend WithEvents ContextMenuStrip1 As ContextMenuStrip
     Friend WithEvents InsertPropertyToolStripMenuItem As ToolStripMenuItem
     Friend WithEvents InsertExpressionToolStripMenuItem As ToolStripMenuItem
