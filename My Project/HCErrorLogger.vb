@@ -4,7 +4,7 @@ Public Class HCErrorLogger
 
     Public Property Timestamp As String
     Public Property LogfileName As String
-    Public Property FileLoggers As List(Of Logger)
+    Public Property Loggers As List(Of Logger)
     Public Property Abort As Boolean
 
 
@@ -15,17 +15,17 @@ Public Class HCErrorLogger
 
         Me.Timestamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss")
         Me.LogfileName = $"{DirName}\{Me.Timestamp}.log"
-        Me.FileLoggers = New List(Of Logger)
+        Me.Loggers = New List(Of Logger)
         Me.Abort = False
 
     End Sub
 
 
-    Public Function FileLoggerHasErrors(Filename As String) As Boolean
+    Public Function HasErrors(Loggername As String) As Boolean
         Dim tmpHasErrors As Boolean = False
-        For Each FileLogger As Logger In FileLoggers
-            If FileLogger.Name = Filename Then
-                tmpHasErrors = FileLogger.HasErrors
+        For Each tmpLogger As Logger In Loggers
+            If tmpLogger.Name = Loggername Then
+                tmpHasErrors = tmpLogger.HasErrors
                 Exit For
             End If
         Next
@@ -36,15 +36,15 @@ Public Class HCErrorLogger
         Me.Abort = True
     End Sub
 
-    Public Function AddFile(Name As String) As Logger
-        Dim FileLogger As New Logger(Name, Nothing)
-        Me.FileLoggers.Add(FileLogger)
-        Return FileLogger
+    Public Function AddLogger(Name As String) As Logger
+        Dim tmpLogger As New Logger(Name, Nothing)
+        Me.Loggers.Add(tmpLogger)
+        Return tmpLogger
     End Function
 
     Public Function HasErrors() As Boolean
-        For Each FileLogger As Logger In FileLoggers
-            If FileLogger.HasErrors Then Return True
+        For Each tmpLogger As Logger In Loggers
+            If tmpLogger.HasErrors Then Return True
         Next
         Return False
     End Function
@@ -91,9 +91,9 @@ Public Class HCErrorLogger
         Dim Outlist As New List(Of String)
 
         If HasErrors() Then
-            For Each FileLogger As Logger In FileLoggers
-                If FileLogger.HasErrors Then
-                    BuildOutput(FileLogger, Outlist, Level:=0)
+            For Each tmpLogger As Logger In Loggers
+                If tmpLogger.HasErrors Then
+                    BuildOutput(tmpLogger, Outlist, Level:=0)
                 End If
             Next
         End If

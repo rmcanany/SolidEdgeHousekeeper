@@ -141,7 +141,7 @@ Public Class FormVariableInputEditor
     Private Sub FormVariableInputEditor_Load(sender As System.Object, e As System.EventArgs) Handles MyBase.Load
 
         Dim ErrorLogger As New HCErrorLogger("Housekeeper")
-        Dim StartupLogger As Logger = ErrorLogger.AddFile("Startup")
+        Dim StartupLogger As Logger = ErrorLogger.AddLogger("Startup")
 
         Me.SavedSettings = New EditVariableSavedSettings(StartupLogger)
 
@@ -181,7 +181,7 @@ Public Class FormVariableInputEditor
         If Not CheckInputs() Then Exit Sub
 
         Dim EndLogger As New HCErrorLogger("Housekeeper")
-        Dim SubLogger As Logger = EndLogger.AddFile("Parameter check")
+        Dim SubLogger As Logger = EndLogger.AddLogger("Parameter check")
 
         Dim SavedName As String = ComboBoxSavedSettings.Text.Trim
 
@@ -205,7 +205,7 @@ Public Class FormVariableInputEditor
 
         If SavedSettingsChanged Then
             Dim SaveLogger As New HCErrorLogger("Housekeeper")
-            Dim SaveSubLogger As Logger = SaveLogger.AddFile("Save settings")
+            Dim SaveSubLogger As Logger = SaveLogger.AddLogger("Save settings")
 
             SavedSettings.Save(SaveSubLogger)
 

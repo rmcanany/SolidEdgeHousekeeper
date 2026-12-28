@@ -445,7 +445,7 @@ Public Class FormPropertyFilter
         If Not CheckInputs() Then Exit Sub
 
         Dim EndLogger As New HCErrorLogger("Housekeeper")
-        Dim SubLogger As Logger = EndLogger.AddFile("Parameter check")
+        Dim SubLogger As Logger = EndLogger.AddLogger("Parameter check")
 
         Dim SavedName As String = Me.SavedSettings.GetSavedName(ComboBoxSavedSettings.Text.Trim)
 

@@ -278,7 +278,7 @@ Public Class FormPropertyInputEditor
     Private Sub FormPropertyInputEditor_Load(sender As Object, e As EventArgs) Handles MyBase.Load
 
         Dim ErrorLogger As New HCErrorLogger("Housekeeper")
-        Dim StartupLogger As Logger = ErrorLogger.AddFile("Startup")
+        Dim StartupLogger As Logger = ErrorLogger.AddLogger("Startup")
 
         Me.SavedSettings = New EditPropertySavedSettings(Me.PropertiesData, StartupLogger)
 
@@ -319,7 +319,7 @@ Public Class FormPropertyInputEditor
         If Not CheckInputs() Then Exit Sub
 
         Dim EndLogger As New HCErrorLogger("Housekeeper")
-        Dim SubLogger As Logger = EndLogger.AddFile("Parameter check")
+        Dim SubLogger As Logger = EndLogger.AddLogger("Parameter check")
 
         Dim SavedName As String = ComboBoxSavedSettings.Text.Trim
 
@@ -343,7 +343,7 @@ Public Class FormPropertyInputEditor
 
         If SavedSettingsChanged Then
             Dim SaveLogger As New HCErrorLogger("Housekeeper")
-            Dim SaveSubLogger As Logger = SaveLogger.AddFile("Save settings")
+            Dim SaveSubLogger As Logger = SaveLogger.AddLogger("Save settings")
 
             SavedSettings.Save(SaveSubLogger)
 

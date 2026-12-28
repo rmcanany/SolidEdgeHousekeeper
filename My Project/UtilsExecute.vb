@@ -19,7 +19,7 @@ Public Class UtilsExecute
         Me.FMain = _Form_Main
         Me.ErrorLogger = New HCErrorLogger("Housekeeper")
         Me.USEA = New UtilsSEApp(Me.FMain)
-        USEA.ErrorLogger = Me.ErrorLogger.AddFile("UtilsSEApp")
+        USEA.ErrorLogger = Me.ErrorLogger.AddLogger("UtilsSEApp")
     End Sub
 
 
@@ -141,7 +141,7 @@ Public Class UtilsExecute
         Dim Proceed As Boolean = True
 
         Dim tmpErrorLogger As New HCErrorLogger("Housekeeper")
-        Dim HeaderLogger As Logger = tmpErrorLogger.AddFile("Please correct the following before continuing")
+        Dim HeaderLogger As Logger = tmpErrorLogger.AddLogger("Please correct the following before continuing")
         Dim StartLogger As Logger = HeaderLogger.AddLogger("")
 
         'Dim USEA = New UtilsSEApp(FMain)
@@ -478,7 +478,7 @@ Public Class UtilsExecute
 
             ProcessFile(FileToProcess, tmpFiletype)
 
-            If Me.ErrorLogger.FileLoggerHasErrors(FileToProcess) Then
+            If Me.ErrorLogger.HasErrors(FileToProcess) Then
                 Dim tmpPath As String = System.IO.Path.GetDirectoryName(FileToProcess)
                 Dim tmpFilename As String = System.IO.Path.GetFileName(FileToProcess)
                 Dim s As String = $"{tmpFilename} in {tmpPath}"
@@ -500,7 +500,7 @@ Public Class UtilsExecute
         ByVal Filetype As String
         )
 
-        Dim FileLogger As Logger = Me.ErrorLogger.AddFile(Path)
+        Dim FileLogger As Logger = Me.ErrorLogger.AddLogger(Path)
 
         Dim SEDoc As SolidEdgeFramework.SolidEdgeDocument = Nothing
 

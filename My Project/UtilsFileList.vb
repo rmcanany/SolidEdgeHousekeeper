@@ -57,7 +57,7 @@ Public Class UtilsFileList
 
         Dim tmpFoundFiles As New List(Of String)
 
-        Dim FindFilesLogger As Logger = Me.ErrorLogger.AddFile("Find Files")
+        Dim FindFilesLogger As Logger = Me.ErrorLogger.AddLogger("Find Files")
 
         For Each item As ListViewItem In ListViewSources.Items
             Dim tmptmpFoundFiles = FindFiles(item, BareTopLevelAssembly, FindFilesLogger)
@@ -142,7 +142,7 @@ Public Class UtilsFileList
     Private Function CheckStartConditions(ByRef BareTopLevelAssembly As Boolean) As Boolean
         Dim Proceed As Boolean = True
 
-        Dim StartLogger As Logger = ErrorLogger.AddFile("Check Start Conditions")
+        Dim StartLogger As Logger = ErrorLogger.AddLogger("Check Start Conditions")
 
         Dim GroupTags As New List(Of String)
         Dim msg As String

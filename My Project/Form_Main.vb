@@ -1220,7 +1220,7 @@ Public Class Form_Main
         End If
 
         Me.HCDebugLogger = New HCErrorLogger("Housekeeper")
-        Dim StartupLogger As Logger = Me.HCDebugLogger.AddFile("Startup")
+        Dim StartupLogger As Logger = Me.HCDebugLogger.AddLogger("Startup")
 
         '###### INITIALIZE PREFERENCES IF NEEDED ######
 
