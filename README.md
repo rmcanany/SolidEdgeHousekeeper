@@ -1088,7 +1088,7 @@ The search *is not* case sensitive, the replacement *is*. For example, say the s
 
 **Property Substitution**
 
-In addition to plain text and pattern matching, you can also do property substitution.   The example in the Input Editor above is telling the program to use the file name for the Document Number. To select a property, right-click the `Find` or `Replace` field and select `Insert property`. You can also type it in if preferred.  The formula has the same syntax as the Callout command, except preceeded with `System.` or `Custom.` as shown in the example. 
+In addition to plain text and pattern matching, you can also do property substitution.   The example in the Input Editor above is telling the program to use the file name for the Document Number. To select a property, right-click the `Find` or `Replace` field and select `Insert property`. You can also type it in if preferred.  The formula has the same syntax as the Callout command, except preceded with `System.` or `Custom.` as shown in the example. 
 
 **Options**
 
@@ -1096,7 +1096,11 @@ If the specified property does not exist in the file, you can optionally add it 
 
 To delete a property, set the Find Search to `X`. As above, this only works for `Custom` properties. 
 
-If you are changing `System.Material` specifically, you can also update the properties associated with the material itself. Select the option `For material, update density, face styles, etc.`. For more options to control the material updates, take a look at the command `Update material from material table`.Note this option is not currently compatible with `Run task without Solid Edge`. 
+If you are changing `System.Material` specifically, you can also update the properties associated with the material itself. Select the option `For material, update density, face styles, etc.`. For more options to control the material updates, take a look at the command `Update material from material table`.  Note this option is not currently compatible with `Run task without Solid Edge`. 
+
+**Family of Assemblies**
+
+The command can process family of assembly files.  However, `Apply edits to all members` must be enabled.  The same changes are made to every member.  Setting different values for each member is not currently supported.
 
 **Expressions**
 

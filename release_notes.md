@@ -56,6 +56,7 @@ See the [<ins>**Check Filename Help Topic**</ins>](https://github.com/rmcanany/S
 - Updated the [<ins>**Tips and Tricks Guide**</ins>](https://github.com/rmcanany/SolidEdgeHousekeeper/blob/master/TipsAndTricks.md) with some new user-reported use cases.
 - Made several performance and reliability improvements to multiple parts of the program.  (Thank you **@Claude!**)
 - Added a way to clear column sorting on the file list. Ctrl-click any column header.
+- Updated the format of property and variable saved settings.  The previous format is converted automatically.  Note, if you have duplicate properties (eg. `%{System.Titolo}`, `%{Custom.Titolo}`), you need to repopulate your properties from templates.  Also, the format is not backwards compatible -- you can't use the new format on an older version of Housekeeper.
 
 ## V2026.3
 

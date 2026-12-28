@@ -259,6 +259,13 @@ Public Class TaskEditProperties
                 End If
 
                 If (DocType = "asm") And (IsFOA) Then
+
+                    ' Different values for each member are not currently supported.  To add it:
+                    ' - Create a special property, e.g. %{System.FOAMemberName}.  See UC.GetFOAMembername
+                    '   and the list of "special" properties in UtilsCommon.ProcessSpecialProperty().
+                    ' - Allow 'Apply edits to all members' to be disabled in that case.  With it enabled,
+                    '   each member's value would probably overwrite the previous one.
+
                     Dim Members As SolidEdgeAssembly.AssemblyFamilyMembers = tmpAsmDoc.AssemblyFamilyMembers
                     If Not Members.GlobalEditMode Then
                         Proceed = False
@@ -1043,7 +1050,7 @@ Public Class TaskEditProperties
         HelpString += "is telling the program to use the file name for the Document Number. "
         HelpString += "To select a property, right-click the `Find` or `Replace` field and select `Insert property`. "
         HelpString += "You can also type it in if preferred.  The formula has the same syntax as the Callout command, "
-        HelpString += "except preceeded with `System.` or `Custom.` as shown in the example. "
+        HelpString += "except preceded with `System.` or `Custom.` as shown in the example. "
 
         HelpString += vbCrLf + vbCrLf + "**Options**"
 
@@ -1059,8 +1066,15 @@ Public Class TaskEditProperties
         HelpString += "also update the properties associated with the material itself. "
         HelpString += "Select the option `For material, update density, face styles, etc.`. "
         HelpString += "For more options to control the material updates, "
-        HelpString += "take a look at the command `Update material from material table`."
+        HelpString += "take a look at the command `Update material from material table`.  "
         HelpString += "Note this option is not currently compatible with `Run task without Solid Edge`. "
+
+        HelpString += vbCrLf + vbCrLf + "**Family of Assemblies**"
+
+        HelpString += vbCrLf + vbCrLf + "The command can process family of assembly files.  "
+        HelpString += "However, `Apply edits to all members` must be enabled.  "
+        HelpString += "The same changes are made to every member.  "
+        HelpString += "Setting different values for each member is not currently supported."
 
         HelpString += vbCrLf + vbCrLf + "**Expressions**"
 
