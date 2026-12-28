@@ -107,46 +107,23 @@ Public Class HCErrorLogger
         If Level = 0 Then  ' It's the filename when executing tasks.  In that case a logger file will exist.
             If Outlist.Count > 0 Then Outlist.Add("")
             If FileIO.FileSystem.FileExists(_Logger.Name) Then
-                Outlist.Add($"{IO.Path.GetFileName(_Logger.Name)} in {IO.Path.GetDirectoryName(_Logger.Name)}")
+                Outlist.Add($"{IO.Path.GetFileName(_Logger.Name)}  Full path: {_Logger.Name}")
             Else  ' It is being used for another purpose than executing tasks.
                 Outlist.Add(_Logger.Name)
             End If
         Else
             Outlist.Add($"{Indent}{_Logger.Name}")
-            Indent = StrDup(4 * (Level + 1), " ")
         End If
 
-        ' Split on carriage returns in the message.  Usually only occurs with Exceptions.
-        ' Wrap long lines, except those that can't be broken, like long paths.
+        Indent = StrDup(4 * (Level + 1), " ")
 
-        Dim MaxLength As Integer = 120
         For Each Message As String In _Logger.GetMessages
+
+            ' Split on carriage returns in the message.  Usually only occurs with Exceptions.
             Dim MessageList As List(Of String) = Message.Split({vbCrLf}, StringSplitOptions.None).ToList
 
             For Each tmpMessage As String In MessageList
-                If tmpMessage.Length + Indent.Length <= MaxLength Then
-                    Outlist.Add($"{Indent}{tmpMessage}")
-                Else
-                    Dim L As List(Of String) = tmpMessage.Split({CChar(" ")}, StringSplitOptions.RemoveEmptyEntries).ToList
-                    Dim NextChunk As String = ""
-                    For i = 0 To L.Count - 1
-                        If NextChunk = "" Then
-                            NextChunk = L(i)
-                        End If
-
-                        If i < L.Count - 1 Then
-                            If Indent.Length + NextChunk.Length + " ".Length + L(i + 1).Length > MaxLength Then
-                                Outlist.Add($"{Indent}{NextChunk}")
-                                NextChunk = ""
-                            Else
-                                NextChunk = $"{NextChunk} {L(i + 1)}"
-                            End If
-                        Else
-                            Outlist.Add($"{Indent}{NextChunk}")
-                        End If
-
-                    Next
-                End If
+                Outlist.Add($"{Indent}{tmpMessage}")
             Next
 
         Next

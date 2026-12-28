@@ -141,8 +141,7 @@ Public Class UtilsExecute
         Dim Proceed As Boolean = True
 
         Dim tmpErrorLogger As New HCErrorLogger("Housekeeper")
-        Dim HeaderLogger As Logger = tmpErrorLogger.AddLogger("Please correct the following before continuing")
-        Dim StartLogger As Logger = HeaderLogger.AddLogger("")
+        Dim StartLogger As Logger = tmpErrorLogger.AddLogger("Please correct the following before continuing")
 
         'Dim USEA = New UtilsSEApp(FMain)
 
