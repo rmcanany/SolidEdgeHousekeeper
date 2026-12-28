@@ -2,18 +2,18 @@
 
 Public Class FormPropertyFilter
 
-    Private _SavedSettings As PropertyFilters
-    Public Property SavedSettings As PropertyFilters
+    Private _SavedSettings As PropertyFilterSavedSettings
+    Public Property SavedSettings As PropertyFilterSavedSettings
         Get
             Return _SavedSettings
         End Get
-        Set(value As PropertyFilters)
+        Set(value As PropertyFilterSavedSettings)
             _SavedSettings = value
             Me.PropertyFilter = Me.SavedSettings.GetActivePropertyFilter
         End Set
     End Property
 
-    Public Property PropertyFilter As HCPropertyFilter
+    Public Property PropertyFilter As PropertyFilterOperations
         Get
             ' Read from the DataGridView
 
@@ -25,7 +25,7 @@ Public Class FormPropertyFilter
 
             DGVOperations.EndEdit()
 
-            Dim tmpPropertyFilter As New HCPropertyFilter
+            Dim tmpPropertyFilter As New PropertyFilterOperations
             tmpPropertyFilter.Name = ""
             tmpPropertyFilter.IsActiveFilter = True
             tmpPropertyFilter.Formula = Me.Formula
@@ -43,7 +43,7 @@ Public Class FormPropertyFilter
 
                     'If PropertyData Is Nothing Then do_something
 
-                    Dim Condition As New PropertyFilterCondition
+                    Dim Condition As New PropertyFilterOperation
 
                     Condition.VariableName = DGVCellToString(Row.Cells("VariableName").Value) ' "A", "B", etc.  Used in property filter formulas.
                     Condition.PropertySetName = PropertySetNameStringToEnum(Result.Propset)
@@ -54,13 +54,13 @@ Public Class FormPropertyFilter
                     Condition.Value = DGVCellToString(Row.Cells("Value").Value) ' "aluminum", "%{System.Material|R1}", etc.
 
                     tmpPropertyFilter.Conditions.Add(Condition)
-                    End If
+                End If
             Next
 
             Return tmpPropertyFilter
         End Get
 
-        Set(value As HCPropertyFilter)
+        Set(value As PropertyFilterOperations)
             If Me.IsHandleCreated Then
 
                 UpdatingDGVOperations = True
@@ -87,7 +87,7 @@ Public Class FormPropertyFilter
                     Next
 
                     Dim Count = 1
-                    For Each Condition As PropertyFilterCondition In value.Conditions
+                    For Each Condition As PropertyFilterOperation In value.Conditions
                         Dim tmpVariableName As String = NumberToAlpha(Count)
                         Condition.VariableName = tmpVariableName
                         Dim tmpPropSetNamePair As String = $"{Condition.PropertySetName.ToString}.{Condition.PropertyName}"
@@ -167,6 +167,7 @@ Public Class FormPropertyFilter
 
     Private UpdatingDGVOperations As Boolean
 
+
     Public Sub New()
 
         ' This call is required by the designer.
@@ -211,14 +212,14 @@ Public Class FormPropertyFilter
 
         Dim tmpPropertyFilter = Me.PropertyFilter
 
-        For Each Condition As PropertyFilterCondition In tmpPropertyFilter.Conditions
+        For Each Condition As PropertyFilterOperation In tmpPropertyFilter.Conditions
             If Condition.PropertyName = "" Then Continue For
 
             If Condition.PropertySetName.ToString = "" Then
                 s = $"{s}{indent}Select a PropertySet for '{Condition.PropertyName}'{vbCrLf}"
             End If
 
-            If Condition.Comparison = PropertyFilterCondition.ComparisonConstants.Unknown Then
+            If Condition.Comparison = PropertyFilterOperation.ComparisonConstants.Unknown Then
                 s = $"{s}{indent}Select a Comparison for '{Condition.PropertyName}'{vbCrLf}"
             End If
 
@@ -413,13 +414,13 @@ Public Class FormPropertyFilter
     Private Sub FormPropertyFilter_Load(sender As Object, e As EventArgs) Handles MyBase.Load
 
         If Me.SavedSettings Is Nothing Then
-            Me.SavedSettings = New PropertyFilters
+            Me.SavedSettings = New PropertyFilterSavedSettings
         End If
 
         Dim ActiveFilterName As String = ""
 
         ComboBoxSavedSettings.Items.Add("")
-        For Each Item As HCPropertyFilter In Me.SavedSettings.Items
+        For Each Item As PropertyFilterOperations In Me.SavedSettings.Items
             ComboBoxSavedSettings.Items.Add(Item.Name)
             If Item.IsActiveFilter Then
                 ActiveFilterName = Item.Name
@@ -433,7 +434,7 @@ Public Class FormPropertyFilter
             ComboBoxSavedSettings.Text = ActiveFilterName
         Else
             ComboBoxSavedSettings.Text = ""
-            Me.PropertyFilter = New HCPropertyFilter
+            Me.PropertyFilter = New PropertyFilterOperations
         End If
 
     End Sub
@@ -441,33 +442,50 @@ Public Class FormPropertyFilter
 
     Private Sub ButtonOK_Click(sender As Object, e As EventArgs) Handles ButtonOK.Click
 
-        If CheckInputs() Then
-            For Each PF As HCPropertyFilter In Me.SavedSettings.Items
-                PF.IsActiveFilter = False
-            Next
+        If Not CheckInputs() Then Exit Sub
 
-            Dim tmpPropertyFilter = Me.PropertyFilter
+        Dim EndLogger As New HCErrorLogger("Housekeeper")
+        Dim SubLogger As Logger = EndLogger.AddFile("Parameter check")
 
-            tmpPropertyFilter.IsActiveFilter = True
-            If tmpPropertyFilter.Name = "" Then
-                If Not ComboBoxSavedSettings.Text = "" Then
-                    Dim s = ComboBoxSavedSettings.Text
-                    tmpPropertyFilter.Name = ComboBoxSavedSettings.Text
-                Else
-                    tmpPropertyFilter.Name = "Last used"
-                End If
-            End If
+        Dim SavedName As String = Me.SavedSettings.GetSavedName(ComboBoxSavedSettings.Text.Trim)
 
-            Dim ExistingPropertyFilter As HCPropertyFilter = Me.SavedSettings.GetPropertyFilter(tmpPropertyFilter.Name)
-
-            If ExistingPropertyFilter IsNot Nothing Then
-                Me.SavedSettings.RemoveItem(ExistingPropertyFilter.Name)
-            End If
-
-            SavedSettings.Items.Add(tmpPropertyFilter)
-
-            Me.DialogResult = DialogResult.OK
+        ' Get a copy of the PropertyFilter.  The tmp doesn't reread the dgv on each access, so doesn't lose the name.
+        Dim tmpPropertyFilter = Me.PropertyFilter
+        If Not SavedName = "" Then
+            tmpPropertyFilter.Name = SavedName
+        Else
+            tmpPropertyFilter.Name = "Last used"
         End If
+
+        If Not tmpPropertyFilter.Name = "Last used" Then
+            tmpPropertyFilter.Formula = FormatFormula(tmpPropertyFilter.Formula)
+
+            Dim SavedPropertyFilter = SavedSettings.GetPropertyFilter(SavedName)
+            If SavedPropertyFilter IsNot Nothing Then
+                SavedPropertyFilter.Formula = FormatFormula(SavedPropertyFilter.Formula)
+                If Not SavedPropertyFilter.Equals(tmpPropertyFilter) Then
+                    SubLogger.AddMessage($"Saved setting out of date '{SavedName}'.  Please save it, or delete the name in the combobox.")
+                End If
+            Else
+                SubLogger.AddMessage($"Saved setting not found '{SavedName}'.  Please save it, or delete the name in the combobox.")
+            End If
+
+            If EndLogger.HasErrors Then
+                EndLogger.ReportErrors(UseMessageBox:=True)
+                Exit Sub
+            End If
+        End If
+
+        If tmpPropertyFilter.Name = "Last used" Then
+            Me.SavedSettings.RemoveItem("Last used")
+            Me.SavedSettings.Items.Add(tmpPropertyFilter)
+        End If
+
+        For Each PF As PropertyFilterOperations In Me.SavedSettings.Items
+            PF.IsActiveFilter = (PF.Name = tmpPropertyFilter.Name)
+        Next
+
+        Me.DialogResult = DialogResult.OK
 
     End Sub
 
@@ -486,7 +504,7 @@ Public Class FormPropertyFilter
         Dim tmpPropertyFilter = Me.SavedSettings.GetPropertyFilter(Name)
         If tmpPropertyFilter IsNot Nothing Then
 
-            For Each PF As HCPropertyFilter In Me.SavedSettings.Items
+            For Each PF As PropertyFilterOperations In Me.SavedSettings.Items
                 PF.IsActiveFilter = False
             Next
 
@@ -503,15 +521,31 @@ Public Class FormPropertyFilter
 
         If Not CheckInputs() Then Exit Sub
 
-        Dim Name As String = ComboBoxSavedSettings.Text
+        Dim Name As String = ComboBoxSavedSettings.Text.Trim
         Dim Proceed As Boolean = True
 
         If Name = "" Then
-            Proceed = False
-            MsgBox("Enter a name for these settings", vbOKOnly)
+            Dim FTP As New FormTextPrompt
+            FTP.Text = "Enter name"
+            FTP.TextBoxInput.Text = Name
+            FTP.LabelPrompt.Text = FTP.Text
+            Dim Result = FTP.ShowDialog()
+
+            If Result = DialogResult.OK Then
+                Name = FTP.TextBoxInput.Text.Trim
+                If Name = "" Then
+                    Proceed = False
+                    MsgBox("Name cannot be blank", vbOKOnly)
+                End If
+            Else
+                Proceed = False
+            End If
+
         End If
 
-        If Proceed And ComboBoxSavedSettings.Items.Contains(Name) Then
+        Name = Me.SavedSettings.GetSavedName(Name)
+
+        If Proceed AndAlso Me.SavedSettings.GetPropertyFilter(Name) IsNot Nothing Then
             Dim Result = MsgBox($"Name '{Name}' already exists.  Do you want to replace it?", vbYesNo)
             If Result = vbNo Then
                 Proceed = False
@@ -519,7 +553,7 @@ Public Class FormPropertyFilter
         End If
 
         If Proceed Then
-            For Each PF As HCPropertyFilter In Me.SavedSettings.Items
+            For Each PF As PropertyFilterOperations In Me.SavedSettings.Items
                 PF.IsActiveFilter = False
             Next
 
@@ -528,9 +562,9 @@ Public Class FormPropertyFilter
             tmpPropertyFilter.IsActiveFilter = True
             tmpPropertyFilter.Formula = Me.Formula
 
-            Dim ExistingPropertyFilter As HCPropertyFilter = SavedSettings.GetPropertyFilter(Name)
+            Dim ExistingPropertyFilter As PropertyFilterOperations = SavedSettings.GetPropertyFilter(Name)
             If ExistingPropertyFilter IsNot Nothing Then
-                Me.SavedSettings.Items.Remove(ExistingPropertyFilter)
+                Me.SavedSettings.RemoveItem(Name)
             End If
             Me.SavedSettings.Items.Add(tmpPropertyFilter)
 
@@ -538,11 +572,13 @@ Public Class FormPropertyFilter
                 ComboBoxSavedSettings.Items.Add(Name)
             End If
 
+            ComboBoxSavedSettings.Text = Name
         End If
     End Sub
 
     Private Sub ButtonRemoveSetting_Click(sender As Object, e As EventArgs) Handles ButtonRemoveSetting.Click
-        Dim Name As String = ComboBoxSavedSettings.Text
+
+        Dim Name As String = Me.SavedSettings.GetSavedName(ComboBoxSavedSettings.Text.Trim)
 
         Me.SavedSettings.RemoveItem(Name)
 
@@ -715,65 +751,65 @@ Public Class FormPropertyFilter
         Return OutString
     End Function
 
-    Private Function PropertySetNameStringToEnum(Name As String) As PropertyFilterCondition.PropertySetNameConstants
-        Dim C As PropertyFilterCondition.PropertySetNameConstants
+    Private Function PropertySetNameStringToEnum(Name As String) As PropertyFilterOperation.PropertySetNameConstants
+        Dim C As PropertyFilterOperation.PropertySetNameConstants
 
         Select Case Name
             Case "Custom"
-                C = PropertyFilterCondition.PropertySetNameConstants.Custom
+                C = PropertyFilterOperation.PropertySetNameConstants.Custom
             Case "System"
-                C = PropertyFilterCondition.PropertySetNameConstants.System
+                C = PropertyFilterOperation.PropertySetNameConstants.System
             Case "Duplicate"
-                C = PropertyFilterCondition.PropertySetNameConstants.Duplicate
+                C = PropertyFilterOperation.PropertySetNameConstants.Duplicate
             Case "Server"
-                C = PropertyFilterCondition.PropertySetNameConstants.Server
+                C = PropertyFilterOperation.PropertySetNameConstants.Server
             Case "Variable"
-                C = PropertyFilterCondition.PropertySetNameConstants.Variable
+                C = PropertyFilterOperation.PropertySetNameConstants.Variable
         End Select
 
         Return C
     End Function
 
-    Private Function ComparisonNameToEnum(Name As String) As PropertyFilterCondition.ComparisonConstants
-        Dim C As PropertyFilterCondition.ComparisonConstants
+    Private Function ComparisonNameToEnum(Name As String) As PropertyFilterOperation.ComparisonConstants
+        Dim C As PropertyFilterOperation.ComparisonConstants
 
         Select Case Name
             Case "contains"
-                C = PropertyFilterCondition.ComparisonConstants.Contains
+                C = PropertyFilterOperation.ComparisonConstants.Contains
             Case "is_exactly"
-                C = PropertyFilterCondition.ComparisonConstants.IsExactly
+                C = PropertyFilterOperation.ComparisonConstants.IsExactly
             Case "wildcard_match"
-                C = PropertyFilterCondition.ComparisonConstants.WildcardMatch
+                C = PropertyFilterOperation.ComparisonConstants.WildcardMatch
             Case "regex_match"
-                C = PropertyFilterCondition.ComparisonConstants.RegexMatch
+                C = PropertyFilterOperation.ComparisonConstants.RegexMatch
             Case ">"
-                C = PropertyFilterCondition.ComparisonConstants.GreaterThan
+                C = PropertyFilterOperation.ComparisonConstants.GreaterThan
             Case "<"
-                C = PropertyFilterCondition.ComparisonConstants.LessThan
+                C = PropertyFilterOperation.ComparisonConstants.LessThan
             Case ""
-                C = PropertyFilterCondition.ComparisonConstants.Unknown
+                C = PropertyFilterOperation.ComparisonConstants.Unknown
         End Select
 
         Return C
     End Function
 
-    Private Function ComparisonEnumToName(ComparisonEnum As PropertyFilterCondition.ComparisonConstants) As String
+    Private Function ComparisonEnumToName(ComparisonEnum As PropertyFilterOperation.ComparisonConstants) As String
         Dim OutText As String = ""
 
         Select Case ComparisonEnum
-            Case PropertyFilterCondition.ComparisonConstants.Contains
+            Case PropertyFilterOperation.ComparisonConstants.Contains
                 OutText = "contains"
-            Case PropertyFilterCondition.ComparisonConstants.IsExactly
+            Case PropertyFilterOperation.ComparisonConstants.IsExactly
                 OutText = "is_exactly"
-            Case PropertyFilterCondition.ComparisonConstants.WildcardMatch
+            Case PropertyFilterOperation.ComparisonConstants.WildcardMatch
                 OutText = "wildcard_match"
-            Case PropertyFilterCondition.ComparisonConstants.RegexMatch
+            Case PropertyFilterOperation.ComparisonConstants.RegexMatch
                 OutText = "regex_match"
-            Case PropertyFilterCondition.ComparisonConstants.GreaterThan
+            Case PropertyFilterOperation.ComparisonConstants.GreaterThan
                 OutText = ">"
-            Case PropertyFilterCondition.ComparisonConstants.LessThan
+            Case PropertyFilterOperation.ComparisonConstants.LessThan
                 OutText = "<"
-            Case PropertyFilterCondition.ComparisonConstants.Unknown
+            Case PropertyFilterOperation.ComparisonConstants.Unknown
                 OutText = ""
         End Select
 

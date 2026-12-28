@@ -48,6 +48,8 @@ Partial Class FormVariableInputEditor
         Me.TableLayoutPanel1 = New System.Windows.Forms.TableLayoutPanel()
         Me.TableLayoutPanel2 = New System.Windows.Forms.TableLayoutPanel()
         Me.DGVOperations = New System.Windows.Forms.DataGridView()
+        Me.ContextMenuStrip1 = New System.Windows.Forms.ContextMenuStrip(Me.components)
+        Me.InsertPropertyToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.VariableNameCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.FormulaCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.UnitTypeCol = New System.Windows.Forms.DataGridViewComboBoxColumn()
@@ -55,8 +57,6 @@ Partial Class FormVariableInputEditor
         Me.NewNameCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.ExposeCol = New System.Windows.Forms.DataGridViewCheckBoxColumn()
         Me.ExposeNameCol = New System.Windows.Forms.DataGridViewTextBoxColumn()
-        Me.ContextMenuStrip1 = New System.Windows.Forms.ContextMenuStrip(Me.components)
-        Me.InsertPropertyToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.Panel3.SuspendLayout()
         Me.ToolStripEditVariables.SuspendLayout()
         Me.TableLayoutPanel1.SuspendLayout()
@@ -290,6 +290,18 @@ Partial Class FormVariableInputEditor
         Me.DGVOperations.Size = New System.Drawing.Size(753, 216)
         Me.DGVOperations.TabIndex = 9
         '
+        'ContextMenuStrip1
+        '
+        Me.ContextMenuStrip1.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.InsertPropertyToolStripMenuItem})
+        Me.ContextMenuStrip1.Name = "ContextMenuStrip1"
+        Me.ContextMenuStrip1.Size = New System.Drawing.Size(152, 26)
+        '
+        'InsertPropertyToolStripMenuItem
+        '
+        Me.InsertPropertyToolStripMenuItem.Name = "InsertPropertyToolStripMenuItem"
+        Me.InsertPropertyToolStripMenuItem.Size = New System.Drawing.Size(151, 22)
+        Me.InsertPropertyToolStripMenuItem.Text = "Insert property"
+        '
         'VariableNameCol
         '
         Me.VariableNameCol.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill
@@ -311,9 +323,9 @@ Partial Class FormVariableInputEditor
         '
         'ChangeNameCol
         '
-        Me.ChangeNameCol.HeaderText = "CN"
+        Me.ChangeNameCol.HeaderText = "CN*"
         Me.ChangeNameCol.Name = "ChangeNameCol"
-        Me.ChangeNameCol.Width = 30
+        Me.ChangeNameCol.Width = 35
         '
         'NewNameCol
         '
@@ -324,9 +336,9 @@ Partial Class FormVariableInputEditor
         '
         'ExposeCol
         '
-        Me.ExposeCol.HeaderText = "EX"
+        Me.ExposeCol.HeaderText = "EX*"
         Me.ExposeCol.Name = "ExposeCol"
-        Me.ExposeCol.Width = 30
+        Me.ExposeCol.Width = 35
         '
         'ExposeNameCol
         '
@@ -334,18 +346,6 @@ Partial Class FormVariableInputEditor
         Me.ExposeNameCol.HeaderText = "Expose Name"
         Me.ExposeNameCol.Name = "ExposeNameCol"
         Me.ExposeNameCol.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
-        '
-        'ContextMenuStrip1
-        '
-        Me.ContextMenuStrip1.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.InsertPropertyToolStripMenuItem})
-        Me.ContextMenuStrip1.Name = "ContextMenuStrip1"
-        Me.ContextMenuStrip1.Size = New System.Drawing.Size(152, 26)
-        '
-        'InsertPropertyToolStripMenuItem
-        '
-        Me.InsertPropertyToolStripMenuItem.Name = "InsertPropertyToolStripMenuItem"
-        Me.InsertPropertyToolStripMenuItem.Size = New System.Drawing.Size(151, 22)
-        Me.InsertPropertyToolStripMenuItem.Text = "Insert property"
         '
         'FormVariableInputEditor
         '

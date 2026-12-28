@@ -3,8 +3,8 @@
 'Imports System.Reflection
 'Imports Newtonsoft.Json
 
-Public Class PropertyFilters
-    Public Property Items As List(Of HCPropertyFilter)
+Public Class PropertyFilterSavedSettings
+    Public Property Items As List(Of PropertyFilterOperations)
 
 
     Public Sub New()
@@ -17,7 +17,7 @@ Public Class PropertyFilters
             Try
                 FromJSON(JSONString)
             Catch ex As Exception
-                Me.Items = New List(Of HCPropertyFilter)
+                Me.Items = New List(Of PropertyFilterOperations)
 
                 Dim s As String = $"Unable to load saved Property Filters.{vbCrLf}"
                 s = $"{vbCrLf}{s}{vbCrLf}Exception: {ex.Message}."
@@ -26,7 +26,7 @@ Public Class PropertyFilters
                 Exit Sub
             End Try
         Else
-            Me.Items = New List(Of HCPropertyFilter)
+            Me.Items = New List(Of PropertyFilterOperations)
         End If
 
     End Sub
@@ -35,8 +35,8 @@ Public Class PropertyFilters
         FromJSON(JSONString)
     End Sub
 
-    Public Function Copy() As PropertyFilters
-        Return New PropertyFilters(Me.ToJSON)
+    Public Function Copy() As PropertyFilterSavedSettings
+        Return New PropertyFilterSavedSettings(Me.ToJSON)
     End Function
 
     Public Sub Save()
@@ -52,17 +52,17 @@ Public Class PropertyFilters
 
     Public Sub RemoveItem(_Name As String)
         For idx = 0 To Me.Items.Count - 1
-            If Me.Items(idx).Name = _Name Then
+            If String.Equals(Items(idx).Name, _Name, StringComparison.OrdinalIgnoreCase) Then
                 Me.Items.RemoveAt(idx)
                 Exit For
             End If
         Next
     End Sub
 
-    Public Function GetActivePropertyFilter() As HCPropertyFilter
-        Dim tmpPropertyFilter As HCPropertyFilter = Nothing
+    Public Function GetActivePropertyFilter() As PropertyFilterOperations
+        Dim tmpPropertyFilter As PropertyFilterOperations = Nothing
 
-        For Each Item As HCPropertyFilter In Me.Items
+        For Each Item As PropertyFilterOperations In Me.Items
             If Item.IsActiveFilter Then
                 tmpPropertyFilter = Item
                 Exit For
@@ -72,11 +72,11 @@ Public Class PropertyFilters
         Return tmpPropertyFilter
     End Function
 
-    Public Function GetPropertyFilter(Name As String) As HCPropertyFilter
-        Dim tmpPropertyFilter As HCPropertyFilter = Nothing
+    Public Function GetPropertyFilter(_Name As String) As PropertyFilterOperations
+        Dim tmpPropertyFilter As PropertyFilterOperations = Nothing
 
-        For Each Item As HCPropertyFilter In Me.Items
-            If Item.Name = Name Then
+        For Each Item As PropertyFilterOperations In Me.Items
+            If String.Equals(Item.Name, _Name, StringComparison.OrdinalIgnoreCase) Then
                 tmpPropertyFilter = Item
                 Exit For
             End If
@@ -85,12 +85,18 @@ Public Class PropertyFilters
         Return tmpPropertyFilter
     End Function
 
+    Public Function GetSavedName(_Name As String) As String
+        Dim Existing As PropertyFilterOperations = GetPropertyFilter(_Name)
+        If Existing Is Nothing Then Return _Name
+        Return Existing.Name
+    End Function
+
     Public Function ToJSON() As String
         Dim JSONString As String
 
         Dim tmpItemsList As New List(Of String)
 
-        For Each Item As HCPropertyFilter In Items
+        For Each Item As PropertyFilterOperations In Items
             tmpItemsList.Add(Item.ToJSON)
         Next
 
@@ -105,14 +111,14 @@ Public Class PropertyFilters
         tmpItemsList = Newtonsoft.Json.JsonConvert.DeserializeObject(Of List(Of String))(JSONString)
 
         If Me.Items Is Nothing Then
-            Me.Items = New List(Of HCPropertyFilter)
+            Me.Items = New List(Of PropertyFilterOperations)
         End If
 
         Me.Items.Clear()
 
         If tmpItemsList IsNot Nothing Then
             For Each ItemJSON In tmpItemsList
-                Dim P As New HCPropertyFilter(ItemJSON)
+                Dim P As New PropertyFilterOperations(ItemJSON)
                 Me.Items.Add(P)
             Next
         End If
@@ -120,7 +126,8 @@ Public Class PropertyFilters
 
 End Class
 
-Public Class HCPropertyFilter
+Public Class PropertyFilterOperations
+
     Dim _Name As String
     Public Property Name As String
         Get
@@ -131,17 +138,17 @@ Public Class HCPropertyFilter
         End Set
     End Property
     Public Property Formula As String  ' "A AND NOT ( B OR C )", etc.
-    Public Property Conditions As List(Of PropertyFilterCondition)
+    Public Property Conditions As List(Of PropertyFilterOperation)
     Public Property IsActiveFilter As Boolean
 
 
     Public Sub New()
-        Me.Conditions = New List(Of PropertyFilterCondition)
+        Me.Conditions = New List(Of PropertyFilterOperation)
     End Sub
 
 
     Public Sub New(JSONString As String)
-        Me.Conditions = New List(Of PropertyFilterCondition)
+        Me.Conditions = New List(Of PropertyFilterOperation)
         FromJSON(JSONString)
     End Sub
 
@@ -156,7 +163,7 @@ Public Class HCPropertyFilter
         tmpDict("Formula") = Me.Formula
         tmpDict("IsActiveFilter") = CStr(Me.IsActiveFilter)
 
-        For Each Condition As PropertyFilterCondition In Me.Conditions
+        For Each Condition As PropertyFilterOperation In Me.Conditions
             tmpConditionsList.Add(Condition.ToJSON)
         Next
 
@@ -200,7 +207,7 @@ Public Class HCPropertyFilter
         Me.Conditions.Clear()
 
         For Each ConditionJSON As String In tmpConditionsList
-            Dim C As New PropertyFilterCondition(ConditionJSON)
+            Dim C As New PropertyFilterOperation(ConditionJSON)
             Me.Conditions.Add(C)
         Next
 
@@ -222,10 +229,27 @@ Public Class HCPropertyFilter
         Return Proceed
     End Function
 
+    Public Overrides Function Equals(obj As Object) As Boolean
+        If obj Is Me Then Return True
+
+        If obj Is Nothing OrElse [GetType]() <> obj.GetType() Then Return False
+
+        Dim OtherPropertyFilter As PropertyFilterOperations = DirectCast(obj, PropertyFilterOperations)
+
+        If Not OtherPropertyFilter.Conditions.Count = Me.Conditions.Count Then Return False
+
+        If Not OtherPropertyFilter.Formula = Me.Formula Then Return False
+
+        For i = 0 To OtherPropertyFilter.Conditions.Count - 1
+            If Not Me.Conditions(i).Equals(OtherPropertyFilter.Conditions(i)) Then Return False
+        Next
+
+        Return True
+    End Function
 
 End Class
 
-Public Class PropertyFilterCondition
+Public Class PropertyFilterOperation
 
     Public Property VariableName As String  ' "A", "B", etc.  Used in property filter formulas.
     Public Property PropertySetName As PropertySetNameConstants
@@ -318,6 +342,19 @@ Public Class PropertyFilterCondition
         Next
 
         Return Proceed
+    End Function
+
+    Public Overrides Function Equals(obj As Object) As Boolean
+        If obj Is Nothing OrElse [GetType]() <> obj.GetType() Then Return False
+
+        Dim OtherCondition As PropertyFilterOperation = DirectCast(obj, PropertyFilterOperation)
+
+        If Not OtherCondition.PropertySetName = Me.PropertySetName Then Return False
+        If Not OtherCondition.PropertyName = Me.PropertyName Then Return False
+        If Not OtherCondition.Comparison = Me.Comparison Then Return False
+        If Not OtherCondition.Value = Me.Value Then Return False
+
+        Return True
     End Function
 
 End Class

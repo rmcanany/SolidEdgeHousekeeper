@@ -1023,7 +1023,7 @@ Public Class Form_Main
 
 
 
-    Public Property PropertyFilters As PropertyFilters
+    Public Property PropertyFilters As PropertyFilterSavedSettings
 
     Public Property TCCachePath As String
     Public Property TCItemIDRx As String
@@ -1301,7 +1301,7 @@ Public Class Form_Main
         End If
 
         If ShowSplash Then Splash.UpdateStatus("Loading Property Filters")
-        Me.PropertyFilters = New PropertyFilters  ' Automatically loads saved settings if any.
+        Me.PropertyFilters = New PropertyFilterSavedSettings  ' Automatically loads saved settings if any.
 
         If ShowSplash Then Splash.UpdateStatus("Building Readme")
         UD.BuildReadmeFile()

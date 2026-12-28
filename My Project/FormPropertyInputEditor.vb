@@ -380,6 +380,8 @@ Public Class FormPropertyInputEditor
 
     Private Sub ButtonSaveSettings_Click(sender As Object, e As EventArgs) Handles ButtonSaveSettings.Click
 
+        If Not CheckInputs() Then Exit Sub
+
         Dim Name As String = ComboBoxSavedSettings.Text.Trim
         Dim Proceed As Boolean = True
 

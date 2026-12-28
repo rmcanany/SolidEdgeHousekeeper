@@ -53,14 +53,14 @@ Partial Class FormPropertyFilter
         Me.TableLayoutPanel1 = New System.Windows.Forms.TableLayoutPanel()
         Me.TableLayoutPanel2 = New System.Windows.Forms.TableLayoutPanel()
         Me.DGVOperations = New System.Windows.Forms.DataGridView()
-        Me.ContextMenuStrip1 = New System.Windows.Forms.ContextMenuStrip(Me.components)
-        Me.InsertPropertyToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
-        Me.InsertExpressionToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
-        Me.EditExpressionToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.VariableName = New System.Windows.Forms.DataGridViewTextBoxColumn()
         Me.PropSetNamePair = New System.Windows.Forms.DataGridViewComboBoxColumn()
         Me.Comparison = New System.Windows.Forms.DataGridViewComboBoxColumn()
         Me.Value = New System.Windows.Forms.DataGridViewTextBoxColumn()
+        Me.ContextMenuStrip1 = New System.Windows.Forms.ContextMenuStrip(Me.components)
+        Me.InsertPropertyToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
+        Me.InsertExpressionToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
+        Me.EditExpressionToolStripMenuItem = New System.Windows.Forms.ToolStripMenuItem()
         Me.ToolStrip1.SuspendLayout()
         Me.PanelFooter.SuspendLayout()
         Me.TableLayoutPanel1.SuspendLayout()
@@ -331,6 +331,7 @@ Partial Class FormPropertyFilter
         '
         'DGVOperations
         '
+        Me.DGVOperations.AllowUserToResizeRows = False
         DataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft
         DataGridViewCellStyle1.BackColor = System.Drawing.Color.LightSteelBlue
         DataGridViewCellStyle1.Font = New System.Drawing.Font("Segoe UI", 9.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
@@ -349,30 +350,6 @@ Partial Class FormPropertyFilter
         Me.DGVOperations.RowHeadersWidth = 30
         Me.DGVOperations.Size = New System.Drawing.Size(699, 221)
         Me.DGVOperations.TabIndex = 29
-        '
-        'ContextMenuStrip1
-        '
-        Me.ContextMenuStrip1.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.InsertPropertyToolStripMenuItem, Me.InsertExpressionToolStripMenuItem, Me.EditExpressionToolStripMenuItem})
-        Me.ContextMenuStrip1.Name = "ContextMenuStrip1"
-        Me.ContextMenuStrip1.Size = New System.Drawing.Size(162, 70)
-        '
-        'InsertPropertyToolStripMenuItem
-        '
-        Me.InsertPropertyToolStripMenuItem.Name = "InsertPropertyToolStripMenuItem"
-        Me.InsertPropertyToolStripMenuItem.Size = New System.Drawing.Size(161, 22)
-        Me.InsertPropertyToolStripMenuItem.Text = "Insert property"
-        '
-        'InsertExpressionToolStripMenuItem
-        '
-        Me.InsertExpressionToolStripMenuItem.Name = "InsertExpressionToolStripMenuItem"
-        Me.InsertExpressionToolStripMenuItem.Size = New System.Drawing.Size(161, 22)
-        Me.InsertExpressionToolStripMenuItem.Text = "Insert expression"
-        '
-        'EditExpressionToolStripMenuItem
-        '
-        Me.EditExpressionToolStripMenuItem.Name = "EditExpressionToolStripMenuItem"
-        Me.EditExpressionToolStripMenuItem.Size = New System.Drawing.Size(161, 22)
-        Me.EditExpressionToolStripMenuItem.Text = "Edit expression"
         '
         'VariableName
         '
@@ -404,6 +381,30 @@ Partial Class FormPropertyFilter
         Me.Value.HeaderText = "Value"
         Me.Value.Name = "Value"
         Me.Value.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable
+        '
+        'ContextMenuStrip1
+        '
+        Me.ContextMenuStrip1.Items.AddRange(New System.Windows.Forms.ToolStripItem() {Me.InsertPropertyToolStripMenuItem, Me.InsertExpressionToolStripMenuItem, Me.EditExpressionToolStripMenuItem})
+        Me.ContextMenuStrip1.Name = "ContextMenuStrip1"
+        Me.ContextMenuStrip1.Size = New System.Drawing.Size(162, 70)
+        '
+        'InsertPropertyToolStripMenuItem
+        '
+        Me.InsertPropertyToolStripMenuItem.Name = "InsertPropertyToolStripMenuItem"
+        Me.InsertPropertyToolStripMenuItem.Size = New System.Drawing.Size(161, 22)
+        Me.InsertPropertyToolStripMenuItem.Text = "Insert property"
+        '
+        'InsertExpressionToolStripMenuItem
+        '
+        Me.InsertExpressionToolStripMenuItem.Name = "InsertExpressionToolStripMenuItem"
+        Me.InsertExpressionToolStripMenuItem.Size = New System.Drawing.Size(161, 22)
+        Me.InsertExpressionToolStripMenuItem.Text = "Insert expression"
+        '
+        'EditExpressionToolStripMenuItem
+        '
+        Me.EditExpressionToolStripMenuItem.Name = "EditExpressionToolStripMenuItem"
+        Me.EditExpressionToolStripMenuItem.Size = New System.Drawing.Size(161, 22)
+        Me.EditExpressionToolStripMenuItem.Text = "Edit expression"
         '
         'FormPropertyFilter
         '

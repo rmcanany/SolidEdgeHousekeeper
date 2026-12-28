@@ -5,7 +5,7 @@
 Public Class UtilsPropertyFilters
 
     Public Property FMain As Form_Main
-    Public Property PropertyFilter As HCPropertyFilter
+    Public Property PropertyFilter As PropertyFilterOperations
     Public Property SubLogger As Logger
     Public Property MissingFilesList As List(Of String)
 
@@ -190,31 +190,31 @@ Public Class UtilsPropertyFilters
             Return False
         End Try
 
-        For Each Condition As PropertyFilterCondition In Me.PropertyFilter.Conditions
+        For Each Condition As PropertyFilterOperation In Me.PropertyFilter.Conditions
 
             Variable = Condition.VariableName
 
             Select Case Condition.PropertySetName
-                Case PropertyFilterCondition.PropertySetNameConstants.Custom
+                Case PropertyFilterOperation.PropertySetNameConstants.Custom
                     PropertySetName = "Custom"
-                Case PropertyFilterCondition.PropertySetNameConstants.System
+                Case PropertyFilterOperation.PropertySetNameConstants.System
                     PropertySetName = "System"
             End Select
 
             PropertyName = Condition.PropertyName
 
             Select Case Condition.Comparison
-                Case PropertyFilterCondition.ComparisonConstants.Contains
+                Case PropertyFilterOperation.ComparisonConstants.Contains
                     Comparison = "contains"
-                Case PropertyFilterCondition.ComparisonConstants.IsExactly
+                Case PropertyFilterOperation.ComparisonConstants.IsExactly
                     Comparison = "is_exactly"
-                Case PropertyFilterCondition.ComparisonConstants.WildcardMatch
+                Case PropertyFilterOperation.ComparisonConstants.WildcardMatch
                     Comparison = "wildcard_match"
-                Case PropertyFilterCondition.ComparisonConstants.RegexMatch
+                Case PropertyFilterOperation.ComparisonConstants.RegexMatch
                     Comparison = "regex_match"
-                Case PropertyFilterCondition.ComparisonConstants.GreaterThan
+                Case PropertyFilterOperation.ComparisonConstants.GreaterThan
                     Comparison = ">"
-                Case PropertyFilterCondition.ComparisonConstants.LessThan
+                Case PropertyFilterOperation.ComparisonConstants.LessThan
                     Comparison = "<"
             End Select
 
