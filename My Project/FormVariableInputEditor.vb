@@ -209,16 +209,9 @@ Public Class FormVariableInputEditor
 
             SavedSettings.Save(SaveSubLogger)
 
-            If SaveLogger.HasErrors Then
-                Dim s As String = ""
-                For Each Message As String In SaveSubLogger.GetMessages
-                    s = $"{s}{Message}{vbCrLf}"
-                Next
-                s = $"{s}{vbCrLf}Do you wish to continue?"
-                Dim Result = MsgBox(s, vbYesNo)
-                If Result = DialogResult.No Then
-                    Exit Sub
-                End If
+            Dim Result = SaveLogger.ReportErrors(UseMessageBox:=True, Buttons:=MessageBoxButtons.YesNo, Prompt:="Do you wish to continue?")
+            If Result = DialogResult.No Then
+                Exit Sub
             End If
 
         End If

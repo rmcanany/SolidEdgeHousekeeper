@@ -58,34 +58,52 @@ Public Class HCErrorLogger
 
     End Sub
 
-    Public Sub ReportErrors(UseMessageBox As Boolean)
+    Public Function ReportErrors(
+        UseMessageBox As Boolean,
+        Optional Buttons As MessageBoxButtons = MessageBoxButtons.OK,
+        Optional Prompt As String = ""
+        ) As DialogResult
+
+        Dim Result As DialogResult = DialogResult.OK
+
         If Me.HasErrors Then
             Save()
             Dim Outlist As List(Of String) = FormatReport()
 
-            If Outlist.Count > 25 Then UseMessageBox = False
+            Dim FitsMsgbox As Boolean = Outlist.Count <= 25
 
-            If Not UseMessageBox Then
+            Dim ShowLog As Boolean = Not UseMessageBox OrElse Not FitsMsgbox
+            Dim ShowErrMsgbox As Boolean = Not ShowLog
+            Dim ShowPromptMsgbox As Boolean = ShowLog AndAlso (Not Buttons = MessageBoxButtons.OK OrElse Not Prompt = "")
+
+            If ShowLog Then
                 Try
-                    ' Try to use the default application to open the file.
-                    Process.Start(Me.LogfileName)
+                    Process.Start(Me.LogfileName) ' Use default application
                 Catch ex As Exception
-                    ' If none, open with notepad.exe
-                    Process.Start("notepad.exe", Me.LogfileName)
+                    Process.Start("notepad.exe", Me.LogfileName) ' Fallback
                 End Try
-            Else
+            End If
+
+            If ShowErrMsgbox Then
                 Dim Outstring As String = ""
                 For Each s As String In Outlist
                     Outstring = $"{Outstring}{s}{vbCrLf}"
                 Next
-
-                MsgBox(Outstring, vbOKOnly, "Error Logger")
-
+                If Not Prompt = "" Then
+                    Outstring = $"{Outstring}{vbCrLf}{Prompt}"
+                End If
+                Result = MessageBox.Show(Outstring, "Error Logger", Buttons)
             End If
 
+            If ShowPromptMsgbox Then
+                Dim s As String = "Please see the report that just opened."
+                If Not Prompt = "" Then s = $"{s}{vbCrLf}{vbCrLf}{Prompt}"
+                Result = MessageBox.Show(s, "Error Logger", Buttons)
+            End If
         End If
 
-    End Sub
+        Return Result
+    End Function
 
     Private Function FormatReport() As List(Of String)
         Dim Outlist As New List(Of String)
