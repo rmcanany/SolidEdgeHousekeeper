@@ -135,7 +135,7 @@ Public Class UtilsFileList
             End If
         End If
 
-        If Me.ErrorLogger.HasErrors Then ErrorLogger.ReportErrors(UseMessageBox:=False)
+        If Me.ErrorLogger.HasFeedback Then ErrorLogger.ReportErrors(UseMessageBox:=False)
 
     End Sub
 

@@ -121,7 +121,7 @@ Public Class UtilsExecute
         FMain.StopProcess = False
         FMain.ButtonCancel.Text = "Cancel"
 
-        If Me.ErrorLogger.HasErrors Then
+        If Me.ErrorLogger.HasFeedback Then
 
             If FMain.CLIActive Then
                 Me.ErrorLogger.Save()

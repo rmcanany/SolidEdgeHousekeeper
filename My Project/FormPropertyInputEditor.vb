@@ -120,37 +120,36 @@ Public Class FormPropertyInputEditor
 
 
     Private Function CheckInputs() As Boolean
-        Dim InputsOK As Boolean = True
 
         Dim UC As New UtilsCommon
 
         Dim ErrorLogger As New HCErrorLogger("Housekeeper")
-        Dim CheckInputsLogger As Logger = ErrorLogger.AddLogger("Please correct the following before continuing")
+        Dim InputsLogger As Logger = ErrorLogger.AddLogger("Parameter check")
 
         For Each Operation As EditPropertyOperation In Me.Operations.Items
             ' Ignore any with no PropertyName
             If Operation.PropertyName = "" Then Continue For
 
             If Operation.FindSearch = "" Then
-                CheckInputsLogger.AddMessage($"Select a Find Search Type for '{Operation.PropertyName}'")
+                InputsLogger.AddMessage($"Select a Find Search Type for '{Operation.PropertyName}'")
             End If
 
             ' Blank FindString or ReplaceString is not an error.
 
             If Not Operation.FindString = "" Then
                 If Not UC.CheckValidPropertyFormulas(Operation.FindString) Then
-                    CheckInputsLogger.AddMessage($"Property formula '{Operation.FindString}' missing 'System.' or 'Custom.'")
+                    InputsLogger.AddMessage($"Property formula '{Operation.FindString}' missing 'System.' or 'Custom.'")
                 End If
             End If
 
             If Not Operation.FindSearch = "X" Then
                 If Operation.ReplaceSearch = "" Then
-                    CheckInputsLogger.AddMessage($"Select a Replace Search Type for '{Operation.PropertyName}'")
+                    InputsLogger.AddMessage($"Select a Replace Search Type for '{Operation.PropertyName}'")
                 End If
 
                 If Not Operation.ReplaceString = "" Then
                     If Not UC.CheckValidPropertyFormulas(Operation.ReplaceString) Then
-                        CheckInputsLogger.AddMessage($"Property formula '{Operation.ReplaceString}' missing 'System.' or 'Custom.'")
+                        InputsLogger.AddMessage($"Property formula '{Operation.ReplaceString}' missing 'System.' or 'Custom.'")
                     End If
                 End If
 
@@ -158,43 +157,23 @@ Public Class FormPropertyInputEditor
 
             If Operation.ReplaceSearch = "EX" Then
                 If Not (Operation.ReplaceString.StartsWith("EXPRESSION_") Or Operation.ReplaceString.StartsWith("SavedSetting:")) Then
-                    CheckInputsLogger.AddMessage($"'{Operation.ReplaceString}' is not valid Expression syntax")
+                    InputsLogger.AddMessage($"'{Operation.ReplaceString}' is not valid Expression syntax")
                 End If
             Else
                 If (Operation.ReplaceString.StartsWith("EXPRESSION_") Or Operation.ReplaceString.StartsWith("SavedSetting:")) Then
-                    CheckInputsLogger.AddMessage($"Warning: Usually a '{Operation.ReplaceSearch}' search does not use Expression syntax '{Operation.ReplaceString}'")
+                    InputsLogger.AddWarning($"Usually a '{Operation.ReplaceSearch}' search does not use Expression syntax '{Operation.ReplaceString}'")
                 End If
             End If
 
             If Not (Operation.FindSearch = "WC" Or Operation.FindSearch = "X") Then
                 If Operation.FindString = "*" Then
-                    CheckInputsLogger.AddMessage($"Warning: Usually a find string '{Operation.FindString}' is used with a 'WC' search")
+                    InputsLogger.AddWarning($"Usually a find string '{Operation.FindString}' is used with a 'WC' search")
                 End If
             End If
         Next
 
-        Dim OnlyWarnings As Boolean = True
-        For Each s As String In CheckInputsLogger.GetMessages
-            If Not s.StartsWith("Warning:") Then
-                OnlyWarnings = False
-                Exit For
-            End If
-        Next
+        Return ErrorLogger.OKToContinue
 
-        If ErrorLogger.HasErrors Then
-            If Not OnlyWarnings Then
-                InputsOK = False
-                ErrorLogger.ReportErrors(UseMessageBox:=True)
-            Else
-                CheckInputsLogger.Name = "Please check the following"
-                Dim Result = ErrorLogger.ReportErrors(UseMessageBox:=True, Buttons:=MessageBoxButtons.YesNo, Prompt:="Do you wish to continue?")
-                If Result = DialogResult.No Then
-                    InputsOK = False
-                End If
-            End If
-        End If
-
-        Return InputsOK
     End Function
 
     Private Function DGVCellToString(DGVCellValue As Object) As String
@@ -343,22 +322,9 @@ Public Class FormPropertyInputEditor
             SubLogger.AddMessage($"Saved setting not found '{SavedName}'.  Please save it, or delete the name in the combobox.")
         End If
 
-        If EndLogger.HasErrors Then
-            EndLogger.ReportErrors(UseMessageBox:=True)
-            Exit Sub
-        End If
+        If SavedSettingsChanged AndAlso Not EndLogger.HasErrors Then SavedSettings.Save(SubLogger)
 
-        If SavedSettingsChanged Then
-            Dim SaveLogger As New HCErrorLogger("Housekeeper")
-            Dim SaveSubLogger As Logger = SaveLogger.AddLogger("Save settings")
-
-            SavedSettings.Save(SaveSubLogger)
-
-            Dim Result = SaveLogger.ReportErrors(UseMessageBox:=True, Buttons:=MessageBoxButtons.YesNo, Prompt:="Do you wish to continue?")
-            If Result = DialogResult.No Then
-                Exit Sub
-            End If
-        End If
+        If Not EndLogger.OKToContinue Then Exit Sub
 
         Me.DialogResult = DialogResult.OK
     End Sub

@@ -78,54 +78,50 @@ Public Class FormVariableInputEditor
 
 
     Private Function CheckInputs() As Boolean
-        Dim InputsOK As Boolean = True
-        Dim s As String = ""
-        Dim indent As String = "    "
 
         Dim UC As New UtilsCommon
+
+        Dim ErrorLogger As New HCErrorLogger("Housekeeper")
+        Dim InputsLogger As Logger = ErrorLogger.AddLogger("Parameter check")
 
         For Each Operation As EditVariableOperation In Me.Operations.Items
             If Operation.VariableName.Trim = "" Then Continue For
 
             If Operation.VariableName.Contains(" ") Then
-                s = $"{s}{indent}Remove space characters from variable name '{Operation.VariableName}'{vbCrLf}"
+                InputsLogger.AddMessage($"Remove space characters from variable name '{Operation.VariableName}'")
             End If
             If IsNumeric(Operation.VariableName(0)) Then
-                s = $"{s}{indent}Remove leading numbers from variable name '{Operation.VariableName}'{vbCrLf}"
+                InputsLogger.AddMessage($"Remove leading numbers from variable name '{Operation.VariableName}'")
             End If
             If Operation.Formula = "" AndAlso Not (Operation.Expose OrElse Operation.ChangeName) Then
-                s = $"{s}{indent}Enter a number/formula for '{Operation.VariableName}'{vbCrLf}"
+                InputsLogger.AddMessage($"Enter a number/formula for '{Operation.VariableName}'")
             End If
             If UC.ContainsPropertyFormula(Operation.Formula) Then
                 If Me.PropertiesData Is Nothing OrElse Me.PropertiesData.Items.Count = 0 Then
-                    s = $"{s}{indent}Template properties needed for formula '{Operation.Formula}' not found.  "
-                    s = $"{s}Populate them on the Configuration Tab -- Templates Page.{vbCrLf}"
+                    Dim s As String = $"Template properties needed for formula '{Operation.Formula}' not found.  "
+                    s = $"{s}Populate them on the Configuration Tab -- Templates Page."
+                    InputsLogger.AddMessage(s)
                 End If
             End If
             If Operation.ChangeName Then
                 If Operation.NewName.Trim = "" Then
-                    s = $"{s}{indent}Enter the new name for '{Operation.VariableName}'{vbCrLf}"
+                    InputsLogger.AddMessage($"Enter the new name for '{Operation.VariableName}'")
                 Else
                     If Operation.NewName.Contains(" ") Then
-                        s = $"{s}{indent}Remove space characters from new variable name '{Operation.NewName}'{vbCrLf}"
+                        InputsLogger.AddMessage($"Remove space characters from new variable name '{Operation.NewName}'")
                     End If
                     If IsNumeric(Operation.NewName(0)) Then
-                        s = $"{s}{indent}Remove leading numbers from new variable name '{Operation.NewName}'{vbCrLf}"
+                        InputsLogger.AddMessage($"Remove leading numbers from new variable name '{Operation.NewName}'")
                     End If
                 End If
             End If
             If Operation.Expose AndAlso Operation.ExposeName.Trim = "" Then
-                s = $"{s}{indent}Enter the exposed name for '{Operation.VariableName}'{vbCrLf}"
+                InputsLogger.AddMessage($"Enter the exposed name for '{Operation.VariableName}'")
             End If
         Next
 
-        If Not s = "" Then
-            InputsOK = False
-            s = $"Please correct the following before continuing{vbCrLf}{s}"
-            MsgBox(s, vbOKOnly)
-        End If
+        Return ErrorLogger.OKToContinue
 
-        Return InputsOK
     End Function
 
     Private Function DGVCellToString(DGVCellValue As Object) As String
@@ -198,23 +194,9 @@ Public Class FormVariableInputEditor
             SubLogger.AddMessage($"Saved setting not found '{SavedName}'.  Please save it, or delete the name in the combobox.")
         End If
 
-        If EndLogger.HasErrors Then
-            EndLogger.ReportErrors(UseMessageBox:=True)
-            Exit Sub
-        End If
+        If SavedSettingsChanged AndAlso Not EndLogger.HasErrors Then SavedSettings.Save(SubLogger)
 
-        If SavedSettingsChanged Then
-            Dim SaveLogger As New HCErrorLogger("Housekeeper")
-            Dim SaveSubLogger As Logger = SaveLogger.AddLogger("Save settings")
-
-            SavedSettings.Save(SaveSubLogger)
-
-            Dim Result = SaveLogger.ReportErrors(UseMessageBox:=True, Buttons:=MessageBoxButtons.YesNo, Prompt:="Do you wish to continue?")
-            If Result = DialogResult.No Then
-                Exit Sub
-            End If
-
-        End If
+        If Not EndLogger.OKToContinue Then Exit Sub
 
         Me.DialogResult = DialogResult.OK
 

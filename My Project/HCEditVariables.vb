@@ -180,7 +180,7 @@ Public Class EditVariableSavedSettings
             Try
                 IO.File.WriteAllText(Filename, JSONString)
             Catch ex As Exception
-                SaveLogger.AddMessage($"Could not save '{IO.Path.GetFileName(Filename)}'.  Exception: {ex.Message}")
+                SaveLogger.AddWarning($"Could not save '{IO.Path.GetFileName(Filename)}'.  Exception: {ex.Message}")
             End Try
         End If
     End Sub

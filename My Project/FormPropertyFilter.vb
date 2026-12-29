@@ -470,10 +470,7 @@ Public Class FormPropertyFilter
                 SubLogger.AddMessage($"Saved setting not found '{SavedName}'.  Please save it, or delete the name in the combobox.")
             End If
 
-            If EndLogger.HasErrors Then
-                EndLogger.ReportErrors(UseMessageBox:=True)
-                Exit Sub
-            End If
+            If Not EndLogger.OKToContinue Then Exit Sub
         End If
 
         If tmpPropertyFilter.Name = "Last used" Then
