@@ -6,7 +6,7 @@
 'Imports ExcelDataReader
 'Imports PanoramicData.NCalcExtensions
 
-Public Class UtilsCommon
+Partial Public Class UtilsCommon
 
     Public tmpList As Collection
 
@@ -589,6 +589,23 @@ Public Class UtilsCommon
         Return DocVariableDict
     End Function
 
+    Public Function GetDocVariable(
+        SEDoc As SolidEdgeFramework.SolidEdgeDocument,
+        Name As String
+        ) As SolidEdgeFramework.variable
+
+        Dim V As SolidEdgeFramework.variable = Nothing
+
+        Dim DocVariableDict As New Dictionary(Of String, SolidEdgeFramework.variable)
+        DocVariableDict = GetDocVariables(SEDoc, UseDisplayName:=True)
+
+        If DocVariableDict.Keys.Contains(Name) Then V = DocVariableDict(Name)
+
+        Return V
+    End Function
+
+
+
     Public Function IsVariablePresent(SEDoc As SolidEdgeFramework.SolidEdgeDocument, VariableName As String) As Boolean
         Dim VariableFound As Boolean = False
         Dim DocVariableDict As New Dictionary(Of String, SolidEdgeFramework.variable)
@@ -638,6 +655,22 @@ Public Class UtilsCommon
 
         Return UnitType
     End Function
+
+
+    Public Function FixLocaleDecimal(Instring As String) As String
+        Dim OutString As String = ""
+
+        'https://stackoverflow.com/questions/14513468/detect-decimal-separator
+        Dim a As Char = CChar(Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator)
+        If a = CChar(".") Then
+            OutString = Instring.Replace(",", ".")
+        Else
+            OutString = Instring.Replace(".", ",")
+        End If
+
+        Return OutString
+    End Function
+
 
 
     Public Function GetSheets(
@@ -873,32 +906,8 @@ Public Class UtilsCommon
 
     End Function
 
-    Public Function CompareListOfColumns(A As List(Of PropertyColumn), B As List(Of PropertyColumn)) As Boolean
-        Dim IsEqual As Boolean = True
 
-        If A Is Nothing Or B Is Nothing Then
-            IsEqual = False
-        End If
 
-        If IsEqual Then
-            If Not A.Count = B.Count Then
-                IsEqual = False
-            End If
-        End If
-
-        If IsEqual Then
-            Dim AJSON As String
-            Dim BJSON As String
-            For i As Integer = 0 To A.Count - 1
-                AJSON = A(i).ToJSON
-                BJSON = B(i).ToJSON
-                IsEqual = AJSON = BJSON
-                If Not IsEqual Then Exit For
-            Next
-        End If
-
-        Return IsEqual
-    End Function
 
     Public Function CompareListOfJSON(A As List(Of String), B As List(Of String)) As Boolean
         Dim IsEqual As Boolean = True
@@ -922,6 +931,67 @@ Public Class UtilsCommon
 
         Return IsEqual
     End Function
+
+    Public Function RemoveNestedFolders(InFolders As List(Of String)) As List(Of String)
+
+        ' Sorts the list
+        ' [
+        '   c:\
+        '   c:\data
+        '   c:\data\projects
+        '   c:\data\projects\project1
+        '   c:\data\projects\project111
+        '   c:\data\standard_parts
+        '   d:\other
+        '   d:\other\something
+        ' ]
+        ' Adds the first entry to the output list.
+        ' Checks if each subsequent entry contains any entry in the output list.
+        ' eg, "c:\data\projects\".StartsWith("c:\data\")
+        ' If not, it is added.
+
+        Dim tmpFolders As New List(Of String)
+        Dim OutFolders As New List(Of String)
+
+        If InFolders.Count < 2 Then
+            Return InFolders
+        End If
+
+        For Each Dirname In InFolders
+            If Dirname.EndsWith("\") Then  ' Deal with pre-existing trailing backslash, eg 'c:\'
+                Dirname = Dirname.Remove(Dirname.Length - 1)
+            End If
+            Dirname = $"{Dirname}\"
+            'Dirname = Dirname.ToLower
+            If Not tmpFolders.Contains(Dirname, StringComparer.OrdinalIgnoreCase) Then tmpFolders.Add(Dirname)
+        Next
+
+        tmpFolders.Sort(StringComparer.OrdinalIgnoreCase)
+
+        OutFolders.Add(tmpFolders(0))
+
+        For i = 1 To tmpFolders.Count - 1
+            Dim IsChildFolder As Boolean = False
+            For Each OutFolder As String In OutFolders
+                If tmpFolders(i).StartsWith(OutFolder, StringComparison.OrdinalIgnoreCase) Then  ' eg, "c:\data\projects\".StartsWith("c:\data\")
+                    IsChildFolder = True
+                    Exit For
+                End If
+            Next
+            If Not IsChildFolder Then
+                OutFolders.Add(tmpFolders(i))
+            End If
+        Next
+
+        For i = 0 To OutFolders.Count - 1
+            If Not OutFolders(i).EndsWith(":\") Then
+                OutFolders(i) = OutFolders(i).Remove(OutFolders(i).Length - 1)
+            End If
+        Next
+
+        Return OutFolders
+    End Function
+
 
 
 
@@ -973,6 +1043,13 @@ Public Class UtilsCommon
         Dim UC As New UtilsCommon
 
         Prop = GetProp(SEDoc, PropertySetName, PropertyName, ModelLinkIdx, AddProp)
+
+        If Prop Is Nothing Then
+            'Dim s As String = $"Property '{PropertyName}' not found"
+            'If Not ErrorLogger.ContainsMessage(s) Then ErrorLogger.AddMessage(s)
+            ErrorLogger.AddMessageOnce($"Property '{PropertyName}' not found")
+            Return False
+        End If
 
         Dim SETypeName As String = ""
 
@@ -1279,217 +1356,8 @@ Public Class UtilsCommon
         Return SpecialProperty
     End Function
 
-    Public Function SubstitutePropertyFormulas(
-        ByVal SEDoc As SolidEdgeFramework.SolidEdgeDocument,
-        ByVal FullName As String,
-        ByVal Instring As String,
-        PropertiesData As HCPropertiesData,
-        ErrorLogger As Logger,
-        Optional IsExpression As Boolean = False
-        ) As String
-
-        ' Replaces property formulas in a string
-
-        ' Examples
-        ' "%{Custom.Engineer|R1}"                                      --> "Fred" (From index reference 1)
-        ' "%{System.Titulo}"                                           --> "Ciao Pizza!"
-        ' "%{Server.Query|R3}"                                         --> "Some response from server" (From server query 3)
-        ' "Material: %{System.Material}, Engineer: %{Custom.Engineer}" --> "Material: STEEL, Engineer: FRED"
-
-        Dim Outstring As String = ""
-
-        Dim Proceed As Boolean = True
-
-        Dim PropertySet As String = ""
-        Dim PropertyName As String = ""
-        Dim ModelIdx As Integer
-
-        Dim FoundProp As SolidEdgeFramework.Property
-
-        Dim DocValues As New List(Of String)
-
-        Dim i As Integer
-
-        Dim Formulas As New List(Of String)
-        Dim Formula As String
-
-        Dim Matches As Text.RegularExpressions.MatchCollection
-        Dim MatchString As Text.RegularExpressions.Match
-        Dim Pattern As String
-
-        Dim ExpressionLanguage As String = ""
-
-        Dim UFC As New UtilsFilenameCharmap
-        Dim UP As New UtilsPreferences
-
-        If IsExpression Then
-            If Instring.StartsWith("EXPRESSION_") Then
-                Dim TextToRemove As String = Instring.Split(CChar(vbCrLf))(0)  ' EXPRESSION_VB, EXPRESSION_SQL
-
-                Select Case TextToRemove
-                    Case "EXPRESSION_VB"
-                        ExpressionLanguage = "VB"
-                    Case "EXPRESSION_NCalc"
-                        ExpressionLanguage = "NCalc"
-                    Case Else
-                        MsgBox($"SubstitutePropertyFormula: Expression header not recognized '{TextToRemove}'")
-                        Return Nothing
-                End Select
-
-                Instring = Instring.Replace($"{TextToRemove}{vbCrLf}", "")
-
-            ElseIf Instring.StartsWith("SavedSetting:") Then  ' eg SavedSetting:StdNummer
-
-                Dim SavedExpressions As New HCSavedExpressions
-
-                Dim SaveName As String = Instring.Replace("SavedSetting:", "")
-                Dim tmpSE As SavedExpression = SavedExpressions.GetSavedExpression(SaveName)
-                If tmpSE IsNot Nothing Then
-                    ExpressionLanguage = tmpSE.Language
-                    Instring = SavedExpressions.ListOfStringToString(tmpSE.Expression)
-                Else
-                    MsgBox($"SubstitutePropertyFormula: Saved expression not found '{SaveName}'")
-                    Return Nothing
-                End If
-            End If
-
-        End If
 
 
-        FullName = GetFOAFilename(FullName)
-
-        Pattern = "%{[^}]*}"  ' Any number of substrings that start with "%{" and end with the first encountered "}".
-        Matches = Text.RegularExpressions.Regex.Matches(Instring, Pattern)
-        If Matches.Count = 0 Then
-            Outstring = Instring
-            Proceed = False
-        Else
-            For Each MatchString In Matches
-                Formulas.Add(MatchString.Value)
-            Next
-        End If
-
-        If Proceed Then
-            For Each Formula In Formulas
-
-                PropertySet = PropSetFromFormula(Formula)
-                PropertyName = PropNameFromFormula(Formula)
-                ModelIdx = ModelIdxFromFormula(Formula)
-
-                If Not ((PropertySet = "System") Or (PropertySet = "Custom") Or (PropertySet = "Server")) Then
-                    ErrorLogger.AddMessage($"PropertySet not recognized '{PropertySet}'")
-                    Proceed = False
-                End If
-
-                'Check for special properties %{System.File Name}, %{System.File Name (full path)}, %{System.File Name (no extension)}
-
-                Dim tmpValue As String = Nothing
-
-                If PropertyName.ToLower = "File Name".ToLower Then
-                    tmpValue = System.IO.Path.GetFileName(FullName)                  ' C:\project\part.par -> part.par
-                ElseIf PropertyName.ToLower = "File Name (full path)".ToLower Then
-                    tmpValue = FullName                                              ' C:\project\part.par -> C:\project\part.par
-                ElseIf PropertyName.ToLower = "File Name (no extension)".ToLower Then
-                    tmpValue = System.IO.Path.GetFileNameWithoutExtension(FullName)  ' C:\project\part.par -> part
-
-                ElseIf PropertyName = "Query" And PropertySet = "Server" Then
-                    'tmpValue = Form_Main.ExecuteQuery(FullName, Form_Main.ServerQuery, ModelIdx).Replace(vbCrLf, " ")
-
-                    Dim tmpServerQuery = SubstitutePropertyFormulas(SEDoc, FullName, Form_Main.ServerQuery, PropertiesData, ErrorLogger)
-                    If tmpServerQuery IsNot Nothing Then
-                        tmpValue = Form_Main.ExecuteQuery(FullName, tmpServerQuery, ModelIdx).Replace(vbCrLf, " ")
-                    Else
-                        ErrorLogger.AddMessage($"Unable to process query '{Form_Main.ServerQuery}'")
-                    End If
-
-                Else
-                    FoundProp = GetProp(SEDoc, PropertySet, PropertyName, ModelIdx, False)
-                    If FoundProp IsNot Nothing Then
-
-
-
-                        ' ####### 20260831 Dealing with an expression that returns a property conaining trailing vbCrLf characters.
-                        'tmpValue = FoundProp.Value.ToString
-                        tmpValue = FoundProp.Value.ToString.Trim
-
-
-
-                    Else
-                        If Not IsExpression Then
-                            ErrorLogger.AddMessage($"Unable to process property '{PropertySet}.{PropertyName}' in formula '{Formula}'")
-                        Else
-                            tmpValue = "<Nothing>"
-                        End If
-                    End If
-                End If
-
-                If tmpValue IsNot Nothing Then
-                    'If ValidFilenameRequired Then
-                    '    tmpValue = UFC.SubstituteIllegalCharacters(tmpValue)
-                    'End If
-
-                    If Not IsExpression Then
-                        DocValues.Add(tmpValue)
-                    Else
-                        DocValues.Add(tmpValue.Replace("""", """"""))
-                    End If
-                Else
-                    Proceed = False
-                    Outstring = Nothing
-                    Exit For
-                End If
-
-            Next
-        End If
-
-        If Proceed Then
-            Outstring = Instring
-
-            For i = 0 To DocValues.Count - 1
-                Outstring = Outstring.Replace(Formulas(i), DocValues(i))
-            Next
-
-        End If
-
-        If Proceed Then
-            If IsExpression Then
-                If ExpressionLanguage = "" Or ExpressionLanguage = "NCalc" Then
-                    Dim nCalcExpression As New PanoramicData.NCalcExtensions.ExtendedExpression(Outstring)
-                    Try
-                        Dim A = nCalcExpression.Evaluate()
-                        Outstring = A.ToString
-                    Catch ex As Exception
-                        ErrorLogger.AddMessage($"Unable to process expression '{Outstring}'.  Exception: {ex.Message}")
-                        Outstring = Nothing
-                    End Try
-
-                Else  ' Must be VB
-                    Dim UPS As New UtilsPowerShell
-                    Dim PowerShellFileContents As List(Of String) = UPS.BuildExpressionFile(Outstring.Split(CChar(vbCrLf)).ToList)
-
-                    Dim PowerShellFilename As String = $"{UP.GetTempDirectory}\HousekeeperExpression.ps1"
-
-                    Dim tmpSuccess As Boolean = UPS.WriteExpressionFile(PowerShellFilename, PowerShellFileContents)
-
-                    If tmpSuccess Then
-                        Try
-                            Outstring = UPS.RunPowerShellFile(PowerShellFilename)
-                        Catch ex As Exception
-                            ErrorLogger.AddMessage($"Unable to process expression '{Outstring}'.  Exception: {ex.Message}")
-                            Outstring = Nothing
-                        End Try
-                    Else
-                        ErrorLogger.AddMessage($"Unable to create file '{PowerShellFilename}'")
-                    End If
-
-                End If
-
-            End If
-        End If
-
-        Return Outstring
-
-    End Function
 
     Public Function ContainsPropertyFormula(Instring As String) As Boolean
         Dim HasOne As Boolean = False
