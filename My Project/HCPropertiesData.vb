@@ -1249,20 +1249,16 @@ Public Class PropertyData
             Throw New Exception($"{Me.ToString}: Missing property names in JSON dictionary")
         End If
 
-        Try
-            Me.Name = tmpDict("Name")
-            Me.EnglishName = tmpDict("EnglishName")
-            Me.SSName = tmpDict("SSName")
-            Me.PropertySetName = CType(CInt(tmpDict("PropertySetName")), PropertySetNameConstants)
-            Me.PropertySetActualName = tmpDict("PropertySetActualName")
-            Me.TypeName = CType(CInt(tmpDict("TypeName")), TypeNameConstants)
-            Me.PropID = CInt(tmpDict("PropID"))
-            Me.PropertySource = CType(CInt(tmpDict("PropertySource")), PropertySourceConstants)
-            Me.FavoritesListIdx = CInt(tmpDict("FavoritesListIdx"))
-            Me.IsDuplicate = CBool(tmpDict("IsDuplicate"))
-        Catch ex As Exception
-
-        End Try
+        Me.Name = tmpDict("Name")
+        Me.EnglishName = tmpDict("EnglishName")
+        Me.SSName = tmpDict("SSName")
+        Me.PropertySetName = CType(CInt(tmpDict("PropertySetName")), PropertySetNameConstants)
+        Me.PropertySetActualName = tmpDict("PropertySetActualName")
+        Me.TypeName = CType(CInt(tmpDict("TypeName")), TypeNameConstants)
+        Me.PropID = CInt(tmpDict("PropID"))
+        Me.PropertySource = CType(CInt(tmpDict("PropertySource")), PropertySourceConstants)
+        Me.FavoritesListIdx = CInt(tmpDict("FavoritesListIdx"))
+        Me.IsDuplicate = CBool(tmpDict("IsDuplicate"))
 
     End Sub
 
