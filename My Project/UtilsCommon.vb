@@ -996,6 +996,8 @@ Public Class UtilsCommon
                     Dim s As String = $"Property '{PropertyName}': Currently unable to process variable type '{SETypeName}'"
                     If Not ErrorLogger.ContainsMessage(s) Then ErrorLogger.AddMessage(s)
 
+                    ' See the note under "double" below.  Integers have the same problem.
+
                                 ' First try int, then double
                                 'Try
                                 '    Dim i As Integer = CInt(PropValue)
@@ -1016,6 +1018,11 @@ Public Class UtilsCommon
                     Success = False
                     Dim s As String = $"Property '{PropertyName}': Currently unable to process variable type '{SETypeName}'"
                     If Not ErrorLogger.ContainsMessage(s) Then ErrorLogger.AddMessage(s)
+
+                    ' Do not set numeric properties on an open document.  It corrupts memory in Solid Edge
+                    ' and crashes it, sometimes later on.  No exception is thrown by the assignment itself.
+                    ' Tested with Double on SE 2025 (225.0.0.114), 2026-12-30.  Reported to Siemens.
+                    ' Works on closed files with SolidEdge.FileProperties or structured storage.
 
                                 'Dim d As Double = CDbl(PropValue)
                                 'Prop.Value = d
